@@ -21,12 +21,13 @@ class FormatoTributarioCatalogoTest {
         List<FormatoTributarioDto> formatos = catalogo.todos();
 
         assertEquals(12, formatos.size());
-        assertEquals(6, formatos.stream().filter(FormatoTributarioDto::activo).count());
+        assertEquals(7, formatos.stream().filter(FormatoTributarioDto::activo).count());
         assertEquals(FormatoTributarioCatalogo.ESTADO_ACTIVO, catalogo.obtener("1001").estado());
         assertEquals(FormatoTributarioCatalogo.ESTADO_ACTIVO, catalogo.obtener("1003").estado());
         assertTrue(catalogo.activo("1003"));
         assertTrue(catalogo.activo("1004"));
-        assertFalse(catalogo.activo("1005"));
+        assertTrue(catalogo.activo("1005"));
+        assertFalse(catalogo.activo("1006"));
         assertTrue(formatos.stream().noneMatch(FormatoTributarioDto::prevalidacionOficial));
     }
 
@@ -42,6 +43,8 @@ class FormatoTributarioCatalogoTest {
                 catalogo.obtener("1003").descripcion());
         assertEquals("Descuentos tributarios solicitados",
                 catalogo.obtener("1004").descripcion());
+        assertEquals("Impuesto a las Ventas por Pagar (Descontable)",
+                catalogo.obtener("1005").descripcion());
 
         for (String codigo : FormatoExogenaRegistry.FORMATOS_OFICIALES_ACTIVOS) {
             FormatoTributarioDto formato = catalogo.obtener(codigo);

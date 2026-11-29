@@ -71,7 +71,9 @@ class ExogenaControllerTest {
                 .andExpect(jsonPath("$[2].codigo").value("5253"))
                 .andExpect(jsonPath("$[2].activo").value(true))
                 .andExpect(jsonPath("$[4].codigo").value("1004"))
-                .andExpect(jsonPath("$[4].activo").value(true));
+                .andExpect(jsonPath("$[4].activo").value(true))
+                .andExpect(jsonPath("$[5].codigo").value("1005"))
+                .andExpect(jsonPath("$[5].activo").value(true));
 
         verify(autorizacion).verificar(eq(1L), nullable(Authentication.class));
     }
@@ -82,6 +84,10 @@ class ExogenaControllerTest {
 
         mockMvc.perform(get("/api/empresas/1/exogena/formatos-tributarios"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$[2].codigo").value("1005"))
+                .andExpect(jsonPath("$[2].descripcion")
+                        .value("Impuesto a las Ventas por Pagar (Descontable)"))
+                .andExpect(jsonPath("$[2].activo").value(true))
                 .andExpect(jsonPath("$[8].codigo").value("1125"))
                 .andExpect(jsonPath("$[8].descripcion")
                         .value("Declaración informativa individual de precios de transferencia"))

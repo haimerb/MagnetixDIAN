@@ -178,7 +178,7 @@ export default function ExogenaTab({ empresaId, cargandoEmpresa }: ExogenaTabPro
         </SectionCard>
       ) : (
         <>
-          <SectionCard title="Formato y periodo" subtitle="Formatos oficiales 1003, 1004, 1125, 2278 y 5253">
+          <SectionCard title="Formato y periodo" subtitle="Formatos oficiales 1003, 1004, 1005, 1125, 2278 y 5253">
             <Grid container spacing={2}>
               <Grid size={{ xs: 12, md: 4 }}>
                 <FormControl fullWidth size="small">
