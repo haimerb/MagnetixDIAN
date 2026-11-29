@@ -75,7 +75,9 @@ class ExogenaControllerTest {
                 .andExpect(jsonPath("$[5].codigo").value("1005"))
                 .andExpect(jsonPath("$[5].activo").value(true))
                 .andExpect(jsonPath("$[6].codigo").value("1006"))
-                .andExpect(jsonPath("$[6].activo").value(true));
+                .andExpect(jsonPath("$[6].activo").value(true))
+                .andExpect(jsonPath("$[7].codigo").value("1007"))
+                .andExpect(jsonPath("$[7].activo").value(true));
 
         verify(autorizacion).verificar(eq(1L), nullable(Authentication.class));
     }
