@@ -1,0 +1,28 @@
+{
+  "anioGravable": 2025,
+  "filas": [
+    {
+      "TIPO_DOCUMENTO": "31",
+      "NIT": "900123456",
+      "APELLIDO1": "PEREZ",
+      "NOMBRE1": "ANA",
+      "DIRECCION": "CALLE 26 13 45",
+      "DEPARTAMENTO": "11",
+      "MUNICIPIO": "1",
+      "PAIS": "1",
+      "VALOR_DESCUENTO": "1000000",
+      "VALOR_DESCUENTO_SOLICITADO": "100000"
+    },
+    {
+      "TIPO_DOCUMENTO": "31",
+      "NIT": "830111122",
+      "RAZON_SOCIAL": "TERCERO SAS",
+      "DIRECCION": "CARRERA 7 71 21",
+      "DEPARTAMENTO": "11",
+      "MUNICIPIO": "1",
+      "PAIS": "1",
+      "VALOR_DESCUENTO": "2000000",
+      "VALOR_DESCUENTO_SOLICITADO": "200000"
+    }
+  ]
+}

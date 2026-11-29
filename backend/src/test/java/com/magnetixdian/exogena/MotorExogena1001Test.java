@@ -53,6 +53,28 @@ class MotorExogena1001Test {
     }
 
     @Test
+    void clasificadorInfiereIvaGeneradoDesdeCuenta2408() {
+        MovimientoTributarioDto origen = MovimientoTributarioDto.deAsiento(
+                1L, 10L, 11L, 2L, "NIT", NIT, "DEMO SAS", "240805", null,
+                new BigDecimal("190.00"), LocalDate.of(ANO, 3, 15), "FACTURA", "F-1", "FACTURACION");
+
+        MovimientoTributarioDto clasificado = clasificador.clasificar(List.of(origen)).get(0);
+
+        assertEquals("IVA_GENERADO", clasificado.conceptoCodigo());
+    }
+
+    @Test
+    void clasificadorRespetaConceptoIvaGenerado() {
+        MovimientoTributarioDto origen = MovimientoTributarioDto.deAsiento(
+                1L, 10L, 11L, 2L, "NIT", NIT, "DEMO SAS", "240805", "IVA_GENERADO",
+                new BigDecimal("190.00"), LocalDate.of(ANO, 3, 15), "FACTURA", "F-1", "FACTURACION");
+
+        MovimientoTributarioDto clasificado = clasificador.clasificar(List.of(origen)).get(0);
+
+        assertEquals("IVA_GENERADO", clasificado.conceptoCodigo());
+    }
+
+    @Test
     void mapeadorPrefiereCoincidenciaExactaYPrefijoMasLargo() {
         MapeadorCuentaConcepto mapeador = new MapeadorCuentaConcepto();
         Map<String, Long> cuentas = Map.of("413", 1L, "413505", 10L);
