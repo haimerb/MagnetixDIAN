@@ -20,6 +20,7 @@ import java.util.Set;
 @Component
 public class MapeadorExogenaOficial {
 
+    public static final String FORMATO_1003 = "1003";
     public static final String FORMATO_1125 = "1125";
     public static final String FORMATO_2278 = "2278";
     public static final String FORMATO_5253 = "5253";
@@ -30,28 +31,35 @@ public class MapeadorExogenaOficial {
     private static final Map<String, Map<String, String>> VALORES_POR_DEFECTO = new LinkedHashMap<>();
     private static final Map<String, List<ConceptoExogena>> CONCEPTOS = new LinkedHashMap<>();
     private static final Map<String, String> ELEMENTOS = Map.of(
+            FORMATO_1003, "rets",
             FORMATO_1125, "item",
             FORMATO_2278, "comprabonos",
             FORMATO_5253, "bene");
     private static final Map<String, String> ATRIBUTO_TOTAL = Map.of(
+            FORMATO_1003, "valor",
             FORMATO_1125, "monto",
             FORMATO_2278, "vtotal",
             FORMATO_5253, "vtrupj");
     private static final Map<String, Integer> LIMITE_REGISTROS = Map.of(
+            FORMATO_1003, 9999,
             FORMATO_1125, 9999,
             FORMATO_2278, 9999,
             FORMATO_5253, 5000);
     private static final Set<String> ATRIBUTOS_ENTEROS = Set.of(
-            "tdoc", "tdocb", "tipvinc", "top", "pais", "paina", "paire", "natdeope",
-            "globseg", "tiprang", "paranlz", "clasebn", "tinfo", "papjpd", "prupjpd");
+            "cpt", "tdoc", "tdocb", "dv", "dpto", "mcpo", "tipvinc", "top", "pais", "paina",
+            "paire", "natdeope", "globseg", "tiprang", "paranlz", "clasebn", "tinfo",
+            "papjpd", "prupjpd");
     private static final Set<String> ATRIBUTOS_DINERO = Set.of(
-            "monto", "montoprin", "saldoprin", "ajuste", "vtotal",
+            "monto", "montoprin", "saldoprin", "ajuste", "vtotal", "valor", "ret",
             "vtrupjbe", "vtprpj", "vtrupj", "papj", "prupj");
     private static final Set<String> ATRIBUTOS_IDENTIFICACION = Set.of("nid", "nitb");
     private static final Set<String> ATRIBUTOS_SI_NO = Set.of("reest", "accost", "cosdedren");
     private static final Set<String> ATRIBUTOS_FECHA = Set.of("fena", "fein", "fefi");
 
     static {
+        CAMPOS.put(FORMATO_1003, List.of(
+                "cpt", "tdoc", "nid", "dv", "apl1", "apl2", "nom1", "nom2", "raz",
+                "dir", "dpto", "mcpo", "valor", "ret"));
         CAMPOS.put(FORMATO_1125, List.of(
                 "tdoc", "nid", "apl1", "apl2", "nom1", "nom2", "raz", "tipvinc", "top", "pais",
                 "ciudad", "natdeope", "monto", "cosdedren", "montoprin", "saldoprin", "met",
@@ -66,6 +74,8 @@ public class MapeadorExogenaOficial {
                 "dpto", "mun", "paire", "email", "fein", "fefi", "papj", "papjpd", "prupj",
                 "prupjpd", "vtrupjbe", "vtprpj", "vtrupj", "ifide"));
 
+        OBLIGATORIOS.put(FORMATO_1003, List.of(
+                "cpt", "tdoc", "nid", "dir", "dpto", "mcpo", "valor", "ret"));
         OBLIGATORIOS.put(FORMATO_1125, List.of(
                 "tdoc", "nid", "tipvinc", "top", "pais", "ciudad", "monto", "reest", "accost"));
         OBLIGATORIOS.put(FORMATO_2278, List.of("tdocb", "nitb", "pais", "clasebn", "vtotal"));
@@ -73,12 +83,16 @@ public class MapeadorExogenaOficial {
                 "tinfo", "tdoc", "nid", "apl1", "nom1", "paina", "paire",
                 "papj", "papjpd", "prupj", "prupjpd", "vtrupjbe", "vtprpj", "vtrupj"));
 
+        VALORES_POR_DEFECTO.put(FORMATO_1003, Map.of());
         VALORES_POR_DEFECTO.put(FORMATO_1125, Map.of("pais", "1", "reest", "NO", "accost", "NO"));
         VALORES_POR_DEFECTO.put(FORMATO_2278, Map.of("pais", "1"));
         VALORES_POR_DEFECTO.put(FORMATO_5253, Map.of(
                 "paina", "1", "paire", "1", "papj", "0", "papjpd", "0",
                 "prupj", "0", "prupjpd", "0"));
 
+        CONCEPTOS.put(FORMATO_1003, List.of(
+                new ConceptoExogena(FORMATO_1003, "RET", "Retenciones en la fuente que le practicaron", 1),
+                new ConceptoExogena(FORMATO_1003, "RET-DET", "Detalle de retenciones en la fuente", 2)));
         CONCEPTOS.put(FORMATO_1125, List.of(
                 new ConceptoExogena(FORMATO_1125, "PT", "Declaracion informativa individual de precios de transferencia", 1),
                 new ConceptoExogena(FORMATO_1125, "PT-ANEXO", "Informacion anexa de precios de transferencia", 2)));
@@ -96,6 +110,21 @@ public class MapeadorExogenaOficial {
             }
             ALIAS.put(entrada.getKey(), alias);
         }
+
+        alias(FORMATO_1003, "cpt", "CPT", "CODIGO_CONCEPTO", "CODIGOCONCEPTO");
+        alias(FORMATO_1003, "tdoc", "TIPO_DOCUMENTO", "TIPODOCUMENTO", "TDOCUMENTO");
+        alias(FORMATO_1003, "nid", "NIT", "IDENTIFICACION", "NUMERO_IDENTIFICACION");
+        alias(FORMATO_1003, "dv", "DIGITO_VERIFICACION", "DIGITODEVERIFICACION");
+        alias(FORMATO_1003, "apl1", "APELLIDO1", "PRIMER_APELLIDO");
+        alias(FORMATO_1003, "apl2", "APELLIDO2", "SEGUNDO_APELLIDO");
+        alias(FORMATO_1003, "nom1", "NOMBRE1", "PRIMER_NOMBRE");
+        alias(FORMATO_1003, "nom2", "NOMBRE2", "SEGUNDO_NOMBRE");
+        alias(FORMATO_1003, "raz", "RAZON_SOCIAL");
+        alias(FORMATO_1003, "dir", "DIRECCION");
+        alias(FORMATO_1003, "dpto", "DEPARTAMENTO");
+        alias(FORMATO_1003, "mcpo", "MUNICIPIO", "CIUDAD");
+        alias(FORMATO_1003, "valor", "VALOR", "VALOR_PAGO", "BASE_IMPONIBLE");
+        alias(FORMATO_1003, "ret", "RETENCION", "RETENCION_RENTA", "VALOR_RETENCION");
 
         alias(FORMATO_1125, "tdoc", "TIPO_DOCUMENTO", "TIPODOCUMENTO", "TDOCUMENTO");
         alias(FORMATO_1125, "nid", "NIT", "IDENTIFICACION", "NUMERO_IDENTIFICACION", "NUMEROIDENTIFICACION");
@@ -167,7 +196,7 @@ public class MapeadorExogenaOficial {
         BigDecimal total = BigDecimal.ZERO;
         for (int i = 0; i < filas.size(); i++) {
             JsonNode fila = filas.get(i);
-            Map<String, String> atributos = mapearFila(codigo, fila, i + 1, cabecera);
+            Map<String, String> atributos = mapearFila(codigo, fila, i + 1, cabecera, codCpt);
             validarObligatorios(codigo, atributos, i + 1);
             String valor = atributos.get(ATRIBUTO_TOTAL.get(codigo));
             if (valor != null && !valor.isBlank()) {
@@ -191,7 +220,8 @@ public class MapeadorExogenaOficial {
                 List.copyOf(registros));
     }
 
-    private Map<String, String> mapearFila(String formato, JsonNode fila, int linea, CabeceraExogena cabecera) {
+    private Map<String, String> mapearFila(
+            String formato, JsonNode fila, int linea, CabeceraExogena cabecera, int codCpt) {
         if (fila == null || !fila.isObject()) {
             throw new IllegalArgumentException("Fila " + linea + " del formato " + formato + " no es un objeto");
         }
@@ -212,6 +242,9 @@ public class MapeadorExogenaOficial {
         if (FORMATO_5253.equals(formato)) {
             atributos.putIfAbsent("fein", cabecera.fecInicial());
             atributos.putIfAbsent("fefi", cabecera.fecFinal());
+        }
+        if (FORMATO_1003.equals(formato)) {
+            atributos.putIfAbsent("cpt", String.valueOf(codCpt));
         }
         return atributos;
     }

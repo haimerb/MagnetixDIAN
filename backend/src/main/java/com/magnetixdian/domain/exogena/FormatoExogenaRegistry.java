@@ -14,7 +14,7 @@ public class FormatoExogenaRegistry {
     public static final String ESTADO_PENDIENTE_XSD = "PENDIENTE_XSD";
     public static final String ESTADO_PENDIENTE_GENERADOR = "PENDIENTE_GENERADOR";
     public static final List<String> FORMATOS_OFICIALES_ACTIVOS =
-            List.of("1125", "2278", "5253");
+            List.of("1125", "2278", "5253", "1003");
 
     private static final List<String> ENCABEZADOS_LEGACY = List.of(
             "TIPO", "NIT", "DV", "CONCEPTO", "VALOR_PAGO", "RET_RENTA",
@@ -68,6 +68,8 @@ public class FormatoExogenaRegistry {
                 "Información de la compra de bonos electrónicos", "1"));
         formatos.put("5253", oficial("5253",
                 "Información de beneficiarios efectivos", "2"));
+        formatos.put("1003", oficial("1003",
+                "Retenciones en la fuente que le practicaron", "7"));
         return Collections.unmodifiableMap(formatos);
     }
 
