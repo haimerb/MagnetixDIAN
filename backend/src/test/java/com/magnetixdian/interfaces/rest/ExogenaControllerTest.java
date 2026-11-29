@@ -73,7 +73,9 @@ class ExogenaControllerTest {
                 .andExpect(jsonPath("$[4].codigo").value("1004"))
                 .andExpect(jsonPath("$[4].activo").value(true))
                 .andExpect(jsonPath("$[5].codigo").value("1005"))
-                .andExpect(jsonPath("$[5].activo").value(true));
+                .andExpect(jsonPath("$[5].activo").value(true))
+                .andExpect(jsonPath("$[6].codigo").value("1006"))
+                .andExpect(jsonPath("$[6].activo").value(true));
 
         verify(autorizacion).verificar(eq(1L), nullable(Authentication.class));
     }
@@ -88,6 +90,10 @@ class ExogenaControllerTest {
                 .andExpect(jsonPath("$[2].descripcion")
                         .value("Impuesto a las Ventas por Pagar (Descontable)"))
                 .andExpect(jsonPath("$[2].activo").value(true))
+                .andExpect(jsonPath("$[3].codigo").value("1006"))
+                .andExpect(jsonPath("$[3].descripcion")
+                        .value("Impuestos a las Ventas por Pagar (Generado)"))
+                .andExpect(jsonPath("$[3].activo").value(true))
                 .andExpect(jsonPath("$[8].codigo").value("1125"))
                 .andExpect(jsonPath("$[8].descripcion")
                         .value("Declaración informativa individual de precios de transferencia"))
