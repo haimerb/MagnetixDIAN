@@ -1,0 +1,22 @@
+{
+  "anioGravable": 2025,
+  "filas": [
+    {
+      "TIPO_DOCUMENTO": "31",
+      "IDENTIFICACION": "900123456",
+      "APELLIDO1": "PEREZ",
+      "NOMBRE1": "ANA",
+      "PAIS": "1",
+      "INGRESOS_BRUTOS_RECIBIDOS": "3000000",
+      "DEVOLUCIONES_REBAJAS_DESCUENTOS": "50000"
+    },
+    {
+      "TIPO_DOCUMENTO": "31",
+      "IDENTIFICACION": "830111122",
+      "RAZON_SOCIAL": "TERCERO SAS",
+      "PAIS": "1",
+      "INGRESOS_BRUTOS_RECIBIDOS": "5000000",
+      "DEVOLUCIONES_REBAJAS_DESCUENTOS": "100000"
+    }
+  ]
+}
