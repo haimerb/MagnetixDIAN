@@ -20,12 +20,13 @@ class FormatoTributarioCatalogoTest {
     void catalogoUsaDescripcionesYEstadoDelRegistroOficial() {
         List<FormatoTributarioDto> formatos = catalogo.todos();
 
-        assertEquals(11, formatos.size());
-        assertEquals(5, formatos.stream().filter(FormatoTributarioDto::activo).count());
+        assertEquals(12, formatos.size());
+        assertEquals(6, formatos.stream().filter(FormatoTributarioDto::activo).count());
         assertEquals(FormatoTributarioCatalogo.ESTADO_ACTIVO, catalogo.obtener("1001").estado());
         assertEquals(FormatoTributarioCatalogo.ESTADO_ACTIVO, catalogo.obtener("1003").estado());
         assertTrue(catalogo.activo("1003"));
-        assertFalse(catalogo.activo("1004"));
+        assertTrue(catalogo.activo("1004"));
+        assertFalse(catalogo.activo("1005"));
         assertTrue(formatos.stream().noneMatch(FormatoTributarioDto::prevalidacionOficial));
     }
 
@@ -39,6 +40,8 @@ class FormatoTributarioCatalogoTest {
                 catalogo.obtener("5253").descripcion());
         assertEquals("Retenciones en la fuente que le practicaron",
                 catalogo.obtener("1003").descripcion());
+        assertEquals("Descuentos tributarios solicitados",
+                catalogo.obtener("1004").descripcion());
 
         for (String codigo : FormatoExogenaRegistry.FORMATOS_OFICIALES_ACTIVOS) {
             FormatoTributarioDto formato = catalogo.obtener(codigo);

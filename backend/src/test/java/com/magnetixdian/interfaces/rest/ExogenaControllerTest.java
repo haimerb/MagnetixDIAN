@@ -69,7 +69,9 @@ class ExogenaControllerTest {
                 .andExpect(jsonPath("$[1].codigo").value("2278"))
                 .andExpect(jsonPath("$[1].activo").value(true))
                 .andExpect(jsonPath("$[2].codigo").value("5253"))
-                .andExpect(jsonPath("$[2].activo").value(true));
+                .andExpect(jsonPath("$[2].activo").value(true))
+                .andExpect(jsonPath("$[4].codigo").value("1004"))
+                .andExpect(jsonPath("$[4].activo").value(true));
 
         verify(autorizacion).verificar(eq(1L), nullable(Authentication.class));
     }
@@ -90,7 +92,9 @@ class ExogenaControllerTest {
                 .andExpect(jsonPath("$[9].activo").value(true))
                 .andExpect(jsonPath("$[10].codigo").value("5253"))
                 .andExpect(jsonPath("$[10].descripcion").value("Información de beneficiarios efectivos"))
-                .andExpect(jsonPath("$[10].activo").value(true));
+                .andExpect(jsonPath("$[10].activo").value(true))
+                .andExpect(jsonPath("$[11].codigo").value("1004"))
+                .andExpect(jsonPath("$[11].activo").value(true));
 
         verify(servicioExogena).formatos();
     }
