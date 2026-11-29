@@ -13,7 +13,6 @@ import java.io.IOException;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ImportadorMultiFormatoTest {
@@ -36,8 +35,8 @@ class ImportadorMultiFormatoTest {
 
         FormatoDetectadoDto formato1003 = resultado.formatos().get(1);
         assertEquals("1003", formato1003.codigo());
-        assertFalse(formato1003.activo());
-        assertEquals("PENDIENTE_GENERADOR", formato1003.estado());
+        assertTrue(formato1003.activo());
+        assertEquals("ACTIVO", formato1003.estado());
         assertEquals(1, formato1003.filas());
     }
 
