@@ -95,7 +95,7 @@ pasa a `PRODUCCION` y la emisión sigue bloqueada, aunque el modo ya esté confi
 ## 6. Información exógena
 
 1. **Contabilidad → Asientos contables → Exógena.**
-2. Seleccione el formato oficial activo: **1003 v7**, **1125 v13**, **2278 v1** o **5253 v2**
+2. Seleccione el formato oficial activo: **1003 v7**, **1004 v8**, **1125 v13**, **2278 v1** o **5253 v2**
    (los formatos clásicos 1001/1002 siguen disponibles en **Inicio**).
 3. Revise los conceptos, gener el XML y descargue el archivo.
 4. Use **Validar XML**: la validación es **XSD local** (`xsd-local-2025`).
