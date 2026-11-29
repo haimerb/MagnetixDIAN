@@ -61,6 +61,29 @@ class MapeadorExogenaOficialTest {
     }
 
     @Test
+    void mapeaFormato1004ConCptPorDefecto() throws IOException {
+        JsonNode datos = fixture("1004");
+        DocumentoExogena documento = mapeador.mapear("1004", datos, cabecera("1004", "8"));
+
+        assertEquals("1004", documento.formato());
+        assertEquals("8", documento.version());
+        assertEquals(1, documento.codCpt());
+        assertEquals("descuentos", documento.elementoDetalle());
+        assertEquals("3000000", documento.valorTotal());
+        assertEquals(2, documento.cantReg());
+        assertEquals("1", documento.registros().get(0).atributos().get("cpt"));
+        assertEquals("900123456", documento.registros().get(0).atributos().get("nit"));
+        assertEquals("PEREZ", documento.registros().get(0).atributos().get("pap"));
+        assertEquals("ANA", documento.registros().get(0).atributos().get("pno"));
+        assertEquals("CALLE 26 13 45", documento.registros().get(0).atributos().get("dir"));
+        assertEquals("11", documento.registros().get(0).atributos().get("dpto"));
+        assertEquals("1", documento.registros().get(0).atributos().get("mun"));
+        assertEquals("1", documento.registros().get(0).atributos().get("pais"));
+        assertEquals("1000000", documento.registros().get(0).atributos().get("vdesc"));
+        assertEquals("100000", documento.registros().get(0).atributos().get("vdescsol"));
+    }
+
+    @Test
     void rechazaFilaSinCampoObligatorio() {
         ObjectNode fila = objectMapper.createObjectNode();
         fila.put("TIPO_DOCUMENTO", "31");
@@ -98,14 +121,36 @@ class MapeadorExogenaOficialTest {
     }
 
     @Test
+    void rechazaFila1004SinNit() {
+        ObjectNode fila = objectMapper.createObjectNode();
+        fila.put("TIPO_DOCUMENTO", "31");
+        fila.put("DEPARTAMENTO", "11");
+        fila.put("MUNICIPIO", "1");
+        fila.put("VALOR_DESCUENTO", "1000000");
+        fila.put("VALOR_DESCUENTO_SOLICITADO", "100000");
+        ArrayNode filas = objectMapper.createArrayNode();
+        filas.add(fila);
+        ObjectNode datos = objectMapper.createObjectNode();
+        datos.put("anioGravable", 2025);
+        datos.set("filas", filas);
+
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> mapeador.mapear("1004", datos, cabecera("1004", "8")));
+
+        assertTrue(error.getMessage().contains("nit"));
+    }
+
+    @Test
     void exponeEncabezadosYConceptosPorFormato() {
         assertTrue(mapeador.encabezados("5253").contains("VTRUPJ"));
         assertTrue(mapeador.encabezados("2278").contains("CLASEBN"));
         assertTrue(mapeador.encabezados("1003").contains("MCPO"));
+        assertTrue(mapeador.encabezados("1004").contains("VDESCSOL"));
         assertFalse(mapeador.encabezados("1125").isEmpty());
         assertEquals(1, mapeador.conceptos("1125").get(0).codCpt());
         assertEquals("BF", mapeador.conceptos("5253").get(0).codigo());
         assertEquals("RET", mapeador.conceptos("1003").get(0).codigo());
+        assertEquals("DT", mapeador.conceptos("1004").get(0).codigo());
     }
 
     private CabeceraExogena cabecera(String formato, String version) {

@@ -57,7 +57,8 @@ public class ClasificadorMovimientos {
     private String conceptoPorCuenta(String cuentaCodigo, String sugerido) {
         if (sugerido != null && !sugerido.isBlank()) {
             return switch (sugerido.toUpperCase(Locale.ROOT)) {
-                case "IVA", "IVA_GENERADO", "IVA_DESCONTABLE" -> "1005";
+                case "IVA", "IVA_DESCONTABLE" -> "1005";
+                case "IVA_GENERADO" -> "IVA_GENERADO";
                 case "RETEFUENTE", "RETEIVA", "ICA", "RETENCION" -> "1006";
                 default -> sugerido;
             };
@@ -75,7 +76,7 @@ public class ClasificadorMovimientos {
             return "1003";
         }
         if (cuentaCodigo.startsWith("2408")) {
-            return "1004";
+            return "IVA_GENERADO";
         }
         if (cuentaCodigo.startsWith("135515")) {
             return "1005";
