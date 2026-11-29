@@ -1,0 +1,24 @@
+{
+  "anioGravable": 2025,
+  "filas": [
+    {
+      "TIPO_DOCUMENTO": "31",
+      "IDENTIFICACION": "900123456",
+      "DIGITO_VERIFICACION": "8",
+      "APELLIDO1": "PEREZ",
+      "NOMBRE1": "ANA",
+      "IMPUESTO_DESCONTABLE": "1000000",
+      "IVA_DEVOLUCIONES": "10000",
+      "IVA_VENTAS_CANCELADAS": "5000"
+    },
+    {
+      "TIPO_DOCUMENTO": "31",
+      "IDENTIFICACION": "830111122",
+      "DIGITO_VERIFICACION": "6",
+      "RAZON_SOCIAL": "TERCERO SAS",
+      "IMPUESTO_DESCONTABLE": "2000000",
+      "IVA_DEVOLUCIONES": "20000",
+      "IVA_VENTAS_CANCELADAS": "0"
+    }
+  ]
+}
