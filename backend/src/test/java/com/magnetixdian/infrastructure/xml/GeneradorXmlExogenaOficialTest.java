@@ -36,6 +36,7 @@ class GeneradorXmlExogenaOficialTest {
             "1003", "7",
             "1004", "8",
             "1005", "8",
+            "1006", "8",
             "1125", "13",
             "2278", "1",
             "5253", "2");
@@ -47,7 +48,7 @@ class GeneradorXmlExogenaOficialTest {
 
     @Test
     void generaXmlValidoYCoincideConGolden() throws Exception {
-        for (String formato : List.of("1125", "2278", "5253", "1003", "1004", "1005")) {
+        for (String formato : List.of("1125", "2278", "5253", "1003", "1004", "1005", "1006")) {
             String xml = generador.generar(documento(formato));
             assertTrue(xml.contains("<Formato>" + formato + "</Formato>"), formato);
             assertEquals(normalizar(golden(formato)), normalizar(xml), formato);

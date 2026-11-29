@@ -25,15 +25,16 @@ class FormatoExogenaRegistryTest {
     }
 
     @Test
-    void formatosOficialesActivosIncluyen1003Y1004Y1005() {
-        List<String> versiones = List.of("13", "1", "2", "7", "8", "8");
+    void formatosOficialesActivosIncluyen1003Y1004Y1005Y1006() {
+        List<String> versiones = List.of("13", "1", "2", "7", "8", "8", "8");
         List<String> descripciones = List.of(
                 "Declaración informativa individual de precios de transferencia",
                 "Información de la compra de bonos electrónicos",
                 "Información de beneficiarios efectivos",
                 "Retenciones en la fuente que le practicaron",
                 "Descuentos tributarios solicitados",
-                "Impuesto a las Ventas por Pagar (Descontable)");
+                "Impuesto a las Ventas por Pagar (Descontable)",
+                "Impuestos a las Ventas por Pagar (Generado)");
         List<String> codigos = FormatoExogenaRegistry.FORMATOS_OFICIALES_ACTIVOS;
         for (int i = 0; i < codigos.size(); i++) {
             String codigo = codigos.get(i);
@@ -51,12 +52,12 @@ class FormatoExogenaRegistryTest {
 
     @Test
     void formatosConXsdOficialSiguenInactivos() {
-        FormatoExogena formato = registry.obtener("1006");
+        FormatoExogena formato = registry.obtener("1007");
         assertFalse(formato.activo());
         assertEquals(FormatoExogenaRegistry.ESTADO_PENDIENTE_GENERADOR, formato.estado());
-        assertEquals("8", formato.version());
-        assertEquals("xsd/dian/2025/1006.xsd", formato.xsd());
-        assertThrows(IllegalArgumentException.class, () -> registry.validarActivo("1006"));
+        assertEquals("9", formato.version());
+        assertEquals("xsd/dian/2025/1007.xsd", formato.xsd());
+        assertThrows(IllegalArgumentException.class, () -> registry.validarActivo("1007"));
     }
 
     @Test
@@ -73,9 +74,9 @@ class FormatoExogenaRegistryTest {
         assertTrue(codigos.contains("1125"));
         assertTrue(codigos.contains("2278"));
         assertTrue(codigos.contains("5253"));
-        assertEquals(8, registry.activos().size());
+        assertEquals(9, registry.activos().size());
         assertEquals(73, registry.todos().size());
-        assertEquals(65, registry.todos().stream()
+        assertEquals(64, registry.todos().stream()
                 .filter(formato -> FormatoExogenaRegistry.ESTADO_PENDIENTE_GENERADOR.equals(formato.estado()))
                 .count());
         assertEquals(0, registry.todos().stream()

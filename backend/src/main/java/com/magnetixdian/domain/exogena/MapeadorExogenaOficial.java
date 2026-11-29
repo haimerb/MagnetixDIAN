@@ -23,6 +23,7 @@ public class MapeadorExogenaOficial {
     public static final String FORMATO_1003 = "1003";
     public static final String FORMATO_1004 = "1004";
     public static final String FORMATO_1005 = "1005";
+    public static final String FORMATO_1006 = "1006";
     public static final String FORMATO_1125 = "1125";
     public static final String FORMATO_2278 = "2278";
     public static final String FORMATO_5253 = "5253";
@@ -36,6 +37,7 @@ public class MapeadorExogenaOficial {
             FORMATO_1003, "rets",
             FORMATO_1004, "descuentos",
             FORMATO_1005, "impventas",
+            FORMATO_1006, "impoventas",
             FORMATO_1125, "item",
             FORMATO_2278, "comprabonos",
             FORMATO_5253, "bene");
@@ -43,6 +45,7 @@ public class MapeadorExogenaOficial {
             FORMATO_1003, "valor",
             FORMATO_1004, "vdesc",
             FORMATO_1005, "vimp",
+            FORMATO_1006, "imp",
             FORMATO_1125, "monto",
             FORMATO_2278, "vtotal",
             FORMATO_5253, "vtrupj");
@@ -50,6 +53,7 @@ public class MapeadorExogenaOficial {
             FORMATO_1003, 9999,
             FORMATO_1004, 9999,
             FORMATO_1005, 9999,
+            FORMATO_1006, 9999,
             FORMATO_1125, 9999,
             FORMATO_2278, 9999,
             FORMATO_5253, 5000);
@@ -60,7 +64,7 @@ public class MapeadorExogenaOficial {
     private static final Set<String> ATRIBUTOS_DINERO = Set.of(
             "monto", "montoprin", "saldoprin", "ajuste", "vtotal", "valor", "ret",
             "vdesc", "vdescsol", "vtrupjbe", "vtprpj", "vtrupj", "papj", "prupj",
-            "vimp", "ivade", "ivavcg");
+            "vimp", "ivade", "ivavcg", "imp", "iva", "icon");
     private static final Set<String> ATRIBUTOS_IDENTIFICACION = Set.of("nid", "nitb", "nit");
     private static final Set<String> ATRIBUTOS_SI_NO = Set.of("reest", "accost", "cosdedren");
     private static final Set<String> ATRIBUTOS_FECHA = Set.of("fena", "fein", "fefi");
@@ -75,6 +79,9 @@ public class MapeadorExogenaOficial {
         CAMPOS.put(FORMATO_1005, List.of(
                 "tdoc", "nid", "dv", "apl1", "apl2", "nom1", "nom2", "raz",
                 "vimp", "ivade", "ivavcg"));
+        CAMPOS.put(FORMATO_1006, List.of(
+                "tdoc", "nid", "dv", "apl1", "apl2", "nom1", "nom2", "raz",
+                "imp", "iva", "icon"));
         CAMPOS.put(FORMATO_1125, List.of(
                 "tdoc", "nid", "apl1", "apl2", "nom1", "nom2", "raz", "tipvinc", "top", "pais",
                 "ciudad", "natdeope", "monto", "cosdedren", "montoprin", "saldoprin", "met",
@@ -94,6 +101,7 @@ public class MapeadorExogenaOficial {
         OBLIGATORIOS.put(FORMATO_1004, List.of(
                 "cpt", "tdoc", "nit", "pais", "vdesc", "vdescsol"));
         OBLIGATORIOS.put(FORMATO_1005, List.of("tdoc", "nid", "vimp", "ivade"));
+        OBLIGATORIOS.put(FORMATO_1006, List.of("tdoc", "nid", "imp", "iva", "icon"));
         OBLIGATORIOS.put(FORMATO_1125, List.of(
                 "tdoc", "nid", "tipvinc", "top", "pais", "ciudad", "monto", "reest", "accost"));
         OBLIGATORIOS.put(FORMATO_2278, List.of("tdocb", "nitb", "pais", "clasebn", "vtotal"));
@@ -104,6 +112,7 @@ public class MapeadorExogenaOficial {
         VALORES_POR_DEFECTO.put(FORMATO_1003, Map.of());
         VALORES_POR_DEFECTO.put(FORMATO_1004, Map.of("pais", "1"));
         VALORES_POR_DEFECTO.put(FORMATO_1005, Map.of());
+        VALORES_POR_DEFECTO.put(FORMATO_1006, Map.of());
         VALORES_POR_DEFECTO.put(FORMATO_1125, Map.of("pais", "1", "reest", "NO", "accost", "NO"));
         VALORES_POR_DEFECTO.put(FORMATO_2278, Map.of("pais", "1"));
         VALORES_POR_DEFECTO.put(FORMATO_5253, Map.of(
@@ -119,6 +128,9 @@ public class MapeadorExogenaOficial {
         CONCEPTOS.put(FORMATO_1005, List.of(
                 new ConceptoExogena(FORMATO_1005, "IVAD", "Impuesto a las Ventas por Pagar (Descontable)", 1),
                 new ConceptoExogena(FORMATO_1005, "IVAD-DET", "Detalle del IVA descontable", 2)));
+        CONCEPTOS.put(FORMATO_1006, List.of(
+                new ConceptoExogena(FORMATO_1006, "IVAG", "Impuestos a las Ventas por Pagar (Generado)", 1),
+                new ConceptoExogena(FORMATO_1006, "IVAG-DET", "Detalle del IVA generado", 2)));
         CONCEPTOS.put(FORMATO_1125, List.of(
                 new ConceptoExogena(FORMATO_1125, "PT", "Declaracion informativa individual de precios de transferencia", 1),
                 new ConceptoExogena(FORMATO_1125, "PT-ANEXO", "Informacion anexa de precios de transferencia", 2)));
@@ -165,6 +177,18 @@ public class MapeadorExogenaOficial {
         alias(FORMATO_1005, "vimp", "VALOR", "VALOR_IMPUESTO", "IMPUESTO_DESCONTABLE");
         alias(FORMATO_1005, "ivade", "IVA_DEVOLUCIONES", "DEVOLUCIONES_IVA");
         alias(FORMATO_1005, "ivavcg", "IVA_VENTAS_CANCELADAS", "VENTAS_CANCELADAS_IVA");
+
+        alias(FORMATO_1006, "tdoc", "TIPO_DOCUMENTO", "TIPODOCUMENTO", "TDOCUMENTO");
+        alias(FORMATO_1006, "nid", "NIT", "IDENTIFICACION", "NUMERO_IDENTIFICACION");
+        alias(FORMATO_1006, "dv", "DIGITO_VERIFICACION", "DIGITODEVERIFICACION");
+        alias(FORMATO_1006, "apl1", "APELLIDO1", "PRIMER_APELLIDO");
+        alias(FORMATO_1006, "apl2", "APELLIDO2", "SEGUNDO_APELLIDO");
+        alias(FORMATO_1006, "nom1", "NOMBRE1", "PRIMER_NOMBRE");
+        alias(FORMATO_1006, "nom2", "NOMBRE2", "SEGUNDO_NOMBRE");
+        alias(FORMATO_1006, "raz", "RAZON_SOCIAL");
+        alias(FORMATO_1006, "imp", "VALOR", "VALOR_IMPUESTO", "IMPUESTO_GENERADO", "IVA_GENERADO");
+        alias(FORMATO_1006, "iva", "IVA", "VALOR_IVA", "IMPUESTO_IVA", "IVA_DEVOLUCIONES");
+        alias(FORMATO_1006, "icon", "IMPUESTO_CONSUMO", "IMPUESTO_CONSUMO_PRODUCTOS");
 
         alias(FORMATO_1003, "cpt", "CPT", "CODIGO_CONCEPTO", "CODIGOCONCEPTO");
         alias(FORMATO_1003, "tdoc", "TIPO_DOCUMENTO", "TIPODOCUMENTO", "TDOCUMENTO");

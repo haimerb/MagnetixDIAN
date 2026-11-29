@@ -90,7 +90,7 @@ class ServicioValidacionDatosJsonTest {
 
     @Test
     void reportaFormatoInactivo() {
-        when(medio.getFormato()).thenReturn("1006");
+        when(medio.getFormato()).thenReturn("1007");
         when(medio.getAnioGravable()).thenReturn(2025);
         when(datosJsonRepo.leerDatosJson(MEDIO_ID)).thenReturn("""
                 {"anioGravable": 2025, "encabezados": [], "filas": [{"NIT": "900123456"}]}

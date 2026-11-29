@@ -41,7 +41,7 @@ backend/src/main/java/com/magnetixdian/
 `ModoOperacionDianResolver` es de **solo lectura**: determina `permiteFacturarATerceros`,
 `requiereHabilitacionProveedorTecnologico` y `modoPorDefectoParaCliente`.
 
-La exógena usa formatos 1003 v7, 1004 v8, 1005 v8, 1125 v13, 2278 v1 y 5253 v2 con validación
+La exógena usa formatos 1003 v7, 1004 v8, 1005 v8, 1006 v8, 1125 v13, 2278 v1 y 5253 v2 con validación
 `xsd-local-2025` (`prevalidacionOficial=false`). **No se promete prevalidación oficial.**
 
 ## 3. Seguridad HTTP
