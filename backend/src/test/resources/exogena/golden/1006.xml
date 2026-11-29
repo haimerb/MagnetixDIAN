@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<mas><Cab><Ano>2025</Ano><CodCpt>1</CodCpt><Formato>1006</Formato><Version>8</Version><NumEnvio>1</NumEnvio><FecEnvio>2025-01-15T10:00:00Z</FecEnvio><FecInicial>2025-01-01</FecInicial><FecFinal>2025-12-31</FecFinal><ValorTotal>4000000</ValorTotal><CantReg>2</CantReg></Cab><impoventas tdoc="31" nid="900123456" dv="8" apl1="PEREZ" nom1="ANA" imp="1500000" iva="15000" icon="5000"/><impoventas tdoc="31" nid="830111122" dv="6" raz="TERCERO SAS" imp="2500000" iva="25000" icon="0"/></mas>
