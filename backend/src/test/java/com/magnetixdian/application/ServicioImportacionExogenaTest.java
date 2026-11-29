@@ -51,8 +51,8 @@ class ServicioImportacionExogenaTest {
                 "1001", "1001", "ACTIVO", true, 1,
                 List.of("NIT"), List.of(Map.of("NIT", "900123456")), null);
         FormatoDetectadoDto inactivo = new FormatoDetectadoDto(
-                "1003", "1003", "PENDIENTE_GENERADOR", false, 1,
-                List.of("CONCEPTO"), List.of(Map.of("CONCEPTO", "C1003")), null);
+                "1005", "1005", "PENDIENTE_GENERADOR", false, 1,
+                List.of("CONCEPTO"), List.of(Map.of("CONCEPTO", "C1005")), null);
         when(importador.importar(any(MultipartFile.class))).thenReturn(
                 new ImportacionMultiFormatoDto(null, List.of(activo, inactivo), List.of(), 0));
 
@@ -66,6 +66,6 @@ class ServicioImportacionExogenaTest {
         assertEquals(1, resultado.formatosPersistidos());
         assertEquals(10L, resultado.formatos().get(0).medioMagneticoId());
         verify(datosJsonRepository).actualizarDatosJson(eq(10L), anyString());
-        verify(servicioMedioMagnetico, never()).crearOReusar(eq(1L), eq("1003"), anyInt());
+        verify(servicioMedioMagnetico, never()).crearOReusar(eq(1L), eq("1005"), anyInt());
     }
 }

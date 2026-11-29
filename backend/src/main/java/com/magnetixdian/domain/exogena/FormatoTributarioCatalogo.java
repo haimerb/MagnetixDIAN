@@ -15,7 +15,7 @@ public class FormatoTributarioCatalogo {
     private static final int ANO_CATALOGO = 2026;
     private static final List<String> FORMATOS = List.of(
             "1001", "1003", "1005", "1006", "1007", "1008", "1009",
-            "2276", "1125", "2278", "5253");
+            "2276", "1125", "2278", "5253", "1004");
 
     private final FormatoExogenaRegistry registry = new FormatoExogenaRegistry();
 
