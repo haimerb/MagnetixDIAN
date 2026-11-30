@@ -65,14 +65,14 @@ class ServicioMedioMagneticoTest {
 
     @Test
     void formatoInactivoNoGeneraXml() {
-        MedioMagneticoJpa medio = new MedioMagneticoJpa(null, "1008", 2025);
+        MedioMagneticoJpa medio = new MedioMagneticoJpa(null, "1009", 2025);
         medio.setEstado("VALIDADO");
         when(medioRepo.findById(1L)).thenReturn(Optional.of(medio));
 
         IllegalArgumentException error = assertThrows(
                 IllegalArgumentException.class, () -> servicio.generarXml(1L));
 
-        assertTrue(error.getMessage().contains("1008"));
+        assertTrue(error.getMessage().contains("1009"));
         verifyNoInteractions(operacionRepo, generadorXml1001, generadorXml1002);
     }
 
