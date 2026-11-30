@@ -12,8 +12,9 @@ import PageHeader from '../components/ui/PageHeader'
 import BrandingPage from './BrandingPage'
 import IntegracionesPage from './IntegracionesPage'
 import SuscripcionPage from './SuscripcionPage'
+import ExogenaAdminPanel from '../components/admin/ExogenaAdminPanel'
 
-type TabIdx = 'usuarios' | 'identidad' | 'integraciones' | 'suscripcion' | 'administracion'
+type TabIdx = 'usuarios' | 'identidad' | 'integraciones' | 'suscripcion' | 'administracion' | 'exogena'
 type AdminTabIdx = 'empresas' | 'calendario' | 'envios' | 'auditoria'
 
 export default function AdminPage() {
@@ -37,12 +38,14 @@ export default function AdminPage() {
         <Tab label="Integraciones" value="integraciones" />
         <Tab label="Suscripción" value="suscripcion" />
         <Tab label="Administración" value="administracion" />
+        <Tab label="Exógena" value="exogena" />
       </Tabs>
 
       {tab === 'usuarios' && <UsuariosPanel onError={setError} />}
       {tab === 'identidad' && <BrandingPage ocultarEncabezado />}
       {tab === 'integraciones' && <IntegracionesPage ocultarEncabezado />}
       {tab === 'suscripcion' && <SuscripcionPage ocultarEncabezado />}
+      {tab === 'exogena' && <ExogenaAdminPanel onError={setError} />}
       {tab === 'administracion' && (
         <Box sx={{ display: 'grid', gap: 2 }}>
           <Tabs value={adminTab} onChange={(_, v) => setAdminTab(v)} variant="scrollable" allowScrollButtonsMobile aria-label="Secciones de administración">

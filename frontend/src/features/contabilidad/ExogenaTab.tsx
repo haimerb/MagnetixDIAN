@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
+import CircularProgress from '@mui/material/CircularProgress'
 import FormControl from '@mui/material/FormControl'
 import Grid from '@mui/material/Grid2'
 import IconButton from '@mui/material/IconButton'
@@ -13,6 +14,7 @@ import AddOutlinedIcon from '@mui/icons-material/AddOutlined'
 import DeleteOutlineOutlinedIcon from '@mui/icons-material/DeleteOutlineOutlined'
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined'
 import DownloadOutlinedIcon from '@mui/icons-material/DownloadOutlined'
+import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline'
 import VerifiedOutlinedIcon from '@mui/icons-material/VerifiedOutlined'
 import {
   generarExogena,
@@ -166,7 +168,9 @@ export default function ExogenaTab({ empresaId, cargandoEmpresa }: ExogenaTabPro
 
       {cargandoFormatos || cargandoEmpresa ? (
         <SectionCard title="Formatos oficiales">
-          <EmptyState title="Cargando formatos exógenos…" />
+          <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+            <CircularProgress size={32} />
+          </Box>
         </SectionCard>
       ) : formatos.length === 0 ? (
         <SectionCard title="Formatos oficiales">
@@ -337,8 +341,9 @@ export default function ExogenaTab({ empresaId, cargandoEmpresa }: ExogenaTabPro
                     startIcon={<VerifiedOutlinedIcon />}
                     loading={validando}
                     onClick={validar}
+                    disabled={!resultado?.xml}
                   >
-                    Validar XSD
+                    {validando ? <CircularProgress size={18} color="inherit" /> : 'Validar XSD'}
                   </Button>
                   <Button
                     size="small"
@@ -365,8 +370,9 @@ export default function ExogenaTab({ empresaId, cargandoEmpresa }: ExogenaTabPro
                 {resultado.xml}
               </Box>
               {validacion && (
-                <Alert severity={validacion.valido ? 'success' : 'error'} sx={{ mt: 2 }}>
-                  {validacion.mensaje}
+                <Alert severity={validacion.valido ? 'success' : 'error'} sx={{ mt: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
+                  {validacion.valido ? <VerifiedOutlinedIcon color="success" /> : <ErrorOutlineIcon color="error" />}
+                  <span>{validacion.mensaje}</span>
                 </Alert>
               )}
             </SectionCard>
