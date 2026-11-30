@@ -6,7 +6,9 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
 @Entity
-@Table(name = "erp_depreciacion")
+@Table(name = "erp_depreciacion", indexes = {
+        @Index(name = "idx_erp_depreciacion_activo", columnList = "activo_id")
+})
 public class ErpDepreciacionJpa {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
