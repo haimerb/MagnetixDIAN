@@ -43,6 +43,9 @@ La URL del frontend desplegado es `https://magnetixdian.hbarbetti-ing.workers.de
 4. Rotación de claves: mantener `CRYPTO_KEY` anterior en `CRYPTO_EXTRA_KEYS` con otro
    `CRYPTO_KEY_ID` (formato `id=secreto,id2=secreto2`). Los valores cifrados con `enc:`
    y `enc:v2:` siguen siendo legibles. **Nunca regenerar `CRYPTO_KEY` sin conservar la anterior.**
+   Para JWT: fijar `JWT_KEY_ID` y poner las claves anteriores en `JWT_EXTRA_KEYS` como
+   **JSON objeto** `{"kid":"base64secret"}` (vacío → `{}`); así los tokens con `kid` anterior
+   siguen válidos hasta expirar.
 5. `PAGOS_EXIGIR_FIRMA_WEBHOOK=true` e `INTEGRACIONES_EXIGIR_FIRMA_WEBHOOK=true` (fail-closed).
    No se permite pasarela `SIMULADO` ni secretos de ejemplo en producción: la app no arranca.
 6. `CORS_ORIGINS` debe incluir `https://magnetixdian.hbarbetti-ing.workers.dev`
@@ -84,7 +87,7 @@ La URL del frontend desplegado es `https://magnetixdian.hbarbetti-ing.workers.de
 Plantilla completa: [`.env.example`](../.env.example). Grupos:
 
 - **BD/servidor:** `DB_URL`, `DB_USER`, `DB_PASSWORD`, `SERVER_PORT`, `UPLOAD_DIR`.
-- **Seguridad:** `JWT_SECRET`, `CRYPTO_KEY`, `CRYPTO_KEY_ID`, `CRYPTO_EXTRA_KEYS`,
+- **Seguridad:** `JWT_SECRET`, `JWT_KEY_ID`, `JWT_EXTRA_KEYS`, `CRYPTO_KEY`, `CRYPTO_KEY_ID`, `CRYPTO_EXTRA_KEYS`,
   `SEGURIDAD_FAIL_FAST`, `AUTH_EXPOSE_TOKEN=false`, `CORS_ORIGINS`, `FRONTEND_URL`.
 - **Pagos:** `WOMPI_PUBLIC_KEY`, `WOMPI_INTEGRITY_SECRET`, `WOMPI_EVENTS_SECRET`,
   `WOMPI_API_TOKEN`, `WOMPI_API_URL`, `WOMPI_QR_POLL_ATTEMPTS=10`,
