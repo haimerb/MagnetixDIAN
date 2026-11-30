@@ -5,7 +5,10 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 @Entity
-@Table(name = "erp_pago_proveedor")
+@Table(name = "erp_pago_proveedor", indexes = {
+        @Index(name = "idx_erp_pago_proveedor_compra", columnList = "compra_id"),
+        @Index(name = "idx_erp_pago_proveedor_cuenta_bancaria", columnList = "cuenta_bancaria_id")
+})
 public class ErpPagoProveedorJpa extends ErpBaseJpa {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

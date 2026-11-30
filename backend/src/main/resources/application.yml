@@ -8,6 +8,12 @@ spring:
     hikari:
       maximum-pool-size: 10
       minimum-idle: 2
+      data-source-properties:
+        # pgjdbc: reescribe lotes de INSERT en un único multi-row INSERT
+        reWriteBatchedInserts: true
+        prepareThreshold: 5
+        preparedStatementCacheQueries: 256
+        preparedStatementCacheSizeMiB: 5
   jpa:
     hibernate:
       ddl-auto: validate
@@ -52,8 +58,10 @@ server:
 magnetixdian:
   jwt:
     secret: ${JWT_SECRET:bWFnbmV0aXhkaWFuLXN1cGVyLXNlY3JldC1rZXktZm9yLWp3dC1zaWduaW5nLTIwMjYtcGt6ZDEyM2ZiYQ==}
+    key-id: ${JWT_KEY_ID:primary}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}
     refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000}
+    extra-keys: ${JWT_EXTRA_KEYS:{}}
   app:
     frontend-url: ${FRONTEND_URL:http://localhost:5173}
   mail:
