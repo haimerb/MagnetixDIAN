@@ -25,6 +25,7 @@ public class MapeadorExogenaOficial {
     public static final String FORMATO_1005 = "1005";
     public static final String FORMATO_1006 = "1006";
     public static final String FORMATO_1007 = "1007";
+    public static final String FORMATO_1008 = "1008";
     public static final String FORMATO_1125 = "1125";
     public static final String FORMATO_2278 = "2278";
     public static final String FORMATO_5253 = "5253";
@@ -40,6 +41,7 @@ public class MapeadorExogenaOficial {
             FORMATO_1005, "impventas",
             FORMATO_1006, "impoventas",
             FORMATO_1007, "ingresos",
+            FORMATO_1008, "saldoscc",
             FORMATO_1125, "item",
             FORMATO_2278, "comprabonos",
             FORMATO_5253, "bene");
@@ -49,6 +51,7 @@ public class MapeadorExogenaOficial {
             FORMATO_1005, "vimp",
             FORMATO_1006, "imp",
             FORMATO_1007, "ibru",
+            FORMATO_1008, "sal",
             FORMATO_1125, "monto",
             FORMATO_2278, "vtotal",
             FORMATO_5253, "vtrupj");
@@ -58,6 +61,7 @@ public class MapeadorExogenaOficial {
             FORMATO_1005, 9999,
             FORMATO_1006, 9999,
             FORMATO_1007, 9999,
+            FORMATO_1008, 9999,
             FORMATO_1125, 9999,
             FORMATO_2278, 9999,
             FORMATO_5253, 5000);
@@ -68,7 +72,7 @@ public class MapeadorExogenaOficial {
     private static final Set<String> ATRIBUTOS_DINERO = Set.of(
             "monto", "montoprin", "saldoprin", "ajuste", "vtotal", "valor", "ret",
             "vdesc", "vdescsol", "vtrupjbe", "vtprpj", "vtrupj", "papj", "prupj",
-            "vimp", "ivade", "ivavcg", "imp", "iva", "icon", "ibru", "dred");
+            "vimp", "ivade", "ivavcg", "imp", "iva", "icon", "ibru", "dred", "sal");
     private static final Set<String> ATRIBUTOS_IDENTIFICACION = Set.of("nid", "nitb", "nit");
     private static final Set<String> ATRIBUTOS_SI_NO = Set.of("reest", "accost", "cosdedren");
     private static final Set<String> ATRIBUTOS_FECHA = Set.of("fena", "fein", "fefi");
@@ -89,6 +93,9 @@ public class MapeadorExogenaOficial {
         CAMPOS.put(FORMATO_1007, List.of(
                 "cpt", "tdoc", "nid", "apl1", "apl2", "nom1", "nom2", "raz",
                 "pais", "ibru", "dred"));
+        CAMPOS.put(FORMATO_1008, List.of(
+                "cpt", "tdoc", "nid", "dv", "apl1", "apl2", "nom1", "nom2", "raz",
+                "dir", "dpto", "mun", "pais", "sal"));
         CAMPOS.put(FORMATO_1125, List.of(
                 "tdoc", "nid", "apl1", "apl2", "nom1", "nom2", "raz", "tipvinc", "top", "pais",
                 "ciudad", "natdeope", "monto", "cosdedren", "montoprin", "saldoprin", "met",
@@ -110,6 +117,7 @@ public class MapeadorExogenaOficial {
         OBLIGATORIOS.put(FORMATO_1005, List.of("tdoc", "nid", "vimp", "ivade"));
         OBLIGATORIOS.put(FORMATO_1006, List.of("tdoc", "nid", "imp", "iva", "icon"));
         OBLIGATORIOS.put(FORMATO_1007, List.of("cpt", "tdoc", "nid", "pais", "ibru", "dred"));
+        OBLIGATORIOS.put(FORMATO_1008, List.of("cpt", "tdoc", "nid", "pais", "sal"));
         OBLIGATORIOS.put(FORMATO_1125, List.of(
                 "tdoc", "nid", "tipvinc", "top", "pais", "ciudad", "monto", "reest", "accost"));
         OBLIGATORIOS.put(FORMATO_2278, List.of("tdocb", "nitb", "pais", "clasebn", "vtotal"));
@@ -122,6 +130,7 @@ public class MapeadorExogenaOficial {
         VALORES_POR_DEFECTO.put(FORMATO_1005, Map.of());
         VALORES_POR_DEFECTO.put(FORMATO_1006, Map.of());
         VALORES_POR_DEFECTO.put(FORMATO_1007, Map.of("pais", "1"));
+        VALORES_POR_DEFECTO.put(FORMATO_1008, Map.of("pais", "1"));
         VALORES_POR_DEFECTO.put(FORMATO_1125, Map.of("pais", "1", "reest", "NO", "accost", "NO"));
         VALORES_POR_DEFECTO.put(FORMATO_2278, Map.of("pais", "1"));
         VALORES_POR_DEFECTO.put(FORMATO_5253, Map.of(
@@ -143,6 +152,9 @@ public class MapeadorExogenaOficial {
         CONCEPTOS.put(FORMATO_1007, List.of(
                 new ConceptoExogena(FORMATO_1007, "IR", "Ingresos recibidos", 1),
                 new ConceptoExogena(FORMATO_1007, "IR-DET", "Detalle de ingresos recibidos", 2)));
+        CONCEPTOS.put(FORMATO_1008, List.of(
+                new ConceptoExogena(FORMATO_1008, "CXC", "Saldos de cuentas por cobrar", 1),
+                new ConceptoExogena(FORMATO_1008, "CXC-DET", "Detalle de saldos de cuentas por cobrar", 2)));
         CONCEPTOS.put(FORMATO_1125, List.of(
                 new ConceptoExogena(FORMATO_1125, "PT", "Declaracion informativa individual de precios de transferencia", 1),
                 new ConceptoExogena(FORMATO_1125, "PT-ANEXO", "Informacion anexa de precios de transferencia", 2)));
@@ -215,6 +227,22 @@ public class MapeadorExogenaOficial {
                 "VALOR_INGRESO", "VALOR");
         alias(FORMATO_1007, "dred", "DEVOLUCIONES_REBAJAS_DESCUENTOS", "DEVOLUCIONES", "REBAJAS_DESCUENTOS",
                 "DESCUENTOS", "VALOR_DEVOLUCION");
+
+        alias(FORMATO_1008, "cpt", "CPT", "CODIGO_CONCEPTO", "CODIGOCONCEPTO");
+        alias(FORMATO_1008, "tdoc", "TIPO_DOCUMENTO", "TIPODOCUMENTO", "TDOCUMENTO");
+        alias(FORMATO_1008, "nid", "NIT", "IDENTIFICACION", "NUMERO_IDENTIFICACION");
+        alias(FORMATO_1008, "dv", "DIGITO_VERIFICACION", "DIGITODEVERIFICACION");
+        alias(FORMATO_1008, "apl1", "APELLIDO1", "PRIMER_APELLIDO");
+        alias(FORMATO_1008, "apl2", "APELLIDO2", "SEGUNDO_APELLIDO");
+        alias(FORMATO_1008, "nom1", "NOMBRE1", "PRIMER_NOMBRE");
+        alias(FORMATO_1008, "nom2", "NOMBRE2", "OTROS_NOMBRES", "SEGUNDO_NOMBRE");
+        alias(FORMATO_1008, "raz", "RAZON_SOCIAL");
+        alias(FORMATO_1008, "dir", "DIRECCION");
+        alias(FORMATO_1008, "dpto", "DEPARTAMENTO");
+        alias(FORMATO_1008, "mun", "MUNICIPIO", "CIUDAD");
+        alias(FORMATO_1008, "pais", "PAIS");
+        alias(FORMATO_1008, "sal", "SALDO", "SALDO_CXC", "SALDO_CUENTAS_POR_COBRAR",
+                "VALOR_SALDO", "VALOR");
 
         alias(FORMATO_1003, "cpt", "CPT", "CODIGO_CONCEPTO", "CODIGOCONCEPTO");
         alias(FORMATO_1003, "tdoc", "TIPO_DOCUMENTO", "TIPODOCUMENTO", "TDOCUMENTO");

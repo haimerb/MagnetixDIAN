@@ -20,7 +20,7 @@ class FormatoTributarioCatalogoTest {
         List<FormatoTributarioDto> formatos = catalogo.todos();
 
         assertEquals(12, formatos.size());
-        assertEquals(9, formatos.stream().filter(FormatoTributarioDto::activo).count());
+        assertEquals(10, formatos.stream().filter(FormatoTributarioDto::activo).count());
         assertEquals(FormatoTributarioCatalogo.ESTADO_ACTIVO, catalogo.obtener("1001").estado());
         assertEquals(FormatoTributarioCatalogo.ESTADO_ACTIVO, catalogo.obtener("1003").estado());
         assertTrue(catalogo.activo("1003"));
@@ -28,6 +28,7 @@ class FormatoTributarioCatalogoTest {
         assertTrue(catalogo.activo("1005"));
         assertTrue(catalogo.activo("1006"));
         assertTrue(catalogo.activo("1007"));
+        assertTrue(catalogo.activo("1008"));
         assertTrue(formatos.stream().noneMatch(FormatoTributarioDto::prevalidacionOficial));
     }
 
@@ -48,6 +49,8 @@ class FormatoTributarioCatalogoTest {
         assertEquals("Impuestos a las Ventas por Pagar (Generado)",
                 catalogo.obtener("1006").descripcion());
         assertEquals("Ingresos recibidos", catalogo.obtener("1007").descripcion());
+        assertEquals("Saldos de Cuentas por Cobrar al 31 de Diciembre",
+                catalogo.obtener("1008").descripcion());
 
         for (String codigo : FormatoExogenaRegistry.FORMATOS_OFICIALES_ACTIVOS) {
             FormatoTributarioDto formato = catalogo.obtener(codigo);
