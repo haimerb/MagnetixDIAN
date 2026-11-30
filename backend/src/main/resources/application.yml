@@ -61,6 +61,7 @@ magnetixdian:
     key-id: ${JWT_KEY_ID:primary}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}
     refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000}
+    # Rotación: JSON objeto {"kid":"base64secret"} con claves anteriores (vacío = {})
     extra-keys: ${JWT_EXTRA_KEYS:{}}
   app:
     frontend-url: ${FRONTEND_URL:http://localhost:5173}
