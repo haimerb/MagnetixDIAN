@@ -108,6 +108,73 @@ Tests: `backend/src/test/java/com/magnetixdian/seguridad/`
 - Rotación: publicar la nueva clave como activa (`JWT_SECRET`/`JWT_KEY_ID`) y mover la anterior
   a `JWT_EXTRA_KEYS` hasta que expiren los refresh tokens (`JWT_REFRESH_EXPIRATION_MS`).
 
+#### Procedimiento en Render (sin downtime)
+
+1. Antes de cambiar nada, copia el valor actual de `JWT_SECRET` y su `JWT_KEY_ID` (hoy
+   `primary`) desde el panel de Render y guárdalo en un gestor de secretos. **El token de
+   prueba no es la clave**: `/tmp/jwt-old.txt` solo sirve para comprobar después que el
+   servidor sigue aceptando tokens viejos; desde el token no se puede recuperar el secreto.
+   Emite ese token de prueba:
+
+   ```bash
+   BASE=https://magnetixdian-backend.onrender.com
+   curl -s --max-time 90 -X POST "$BASE/api/auth/login" \
+     -H 'Content-Type: application/json' \
+     -d '{"username":"admin","password":"<PASSWORD>"}' \
+     | grep -o '"accessToken":"[^"]*"' | cut -d'"' -f4 > /tmp/jwt-old.txt
+   ```
+
+2. Genera una clave nueva de 64 bytes en base64 y elige un `kid` distinto (p. ej. `v2`):
+
+   ```bash
+   openssl rand -base64 64 | tr -d '\n'
+   ```
+
+   Debe ser Base64 estándar en una sola línea (sin saltos, comillas ni espacios) y decodificar
+   a >=64 bytes. Con 64 bytes mide 88 caracteres y termina en `==`; otras longitudes válidas
+   pueden terminar en `=`, `==` o sin padding. Valida sin imprimir el secreto:
+
+   ```bash
+   python -c "import base64,sys; print(len(base64.b64decode(sys.argv[1], validate=True)))" '<SECRETO>'
+   ```
+
+3. En Render → **Environment**, actualiza las tres variables **antes de desplegar**:
+
+   | Variable | Valor |
+   | --- | --- |
+   | `JWT_SECRET` | `<NUEVO_BASE64>` |
+   | `JWT_KEY_ID` | `v2` |
+   | `JWT_EXTRA_KEYS` | `{"primary":"<JWT_SECRET_ANTERIOR_BASE64>"}` |
+
+   Usa el `kid` real que estuviera activo si no era `primary`. No pongas `v2` también en
+   `JWT_EXTRA_KEYS`: una entrada con el mismo `kid` que la activa sobrescribe la clave activa.
+   La clave anterior debe ser el valor exacto que firmó los tokens vigentes. Si no la
+   guardaste antes de reemplazarla, no se puede reconstruir desde el token: los usuarios
+   tendrán que iniciar sesión de nuevo. No pegues secretos en el chat ni en el repositorio.
+
+4. Despliega el backend y espera a `GET /actuator/health` → `{"status":"UP","groups":[...]}`.
+
+5. Verifica que el token nuevo usa `kid=v2`, que funciona y que el token anterior sigue
+   válido mientras no expire:
+
+   ```bash
+   NUEVO=$(curl -s --max-time 90 -X POST "$BASE/api/auth/login" \
+     -H 'Content-Type: application/json' \
+     -d '{"username":"admin","password":"<PASSWORD>"}' \
+     | grep -o '"accessToken":"[^"]*"' | cut -d'"' -f4)
+   H=$(printf '%s' "$NUEVO" | cut -d. -f1 | tr '_-' '/+')
+   while [ $(( ${#H} % 4 )) -ne 0 ]; do H="${H}="; done
+   printf 'header='; printf '%s' "$H" | base64 -d; echo
+   curl -s -o /dev/null -w 'nuevo=%{http_code}\n' "$BASE/api/auth/me" -H "Authorization: Bearer $NUEVO"
+   curl -s -o /dev/null -w 'anterior=%{http_code}\n' "$BASE/api/auth/me" -H "Authorization: Bearer $(cat /tmp/jwt-old.txt)"
+   ```
+
+6. Cuando expiren los tokens antiguos (access 24 h y refresh 7 d con los valores por defecto)
+   o después de forzar re-login de los usuarios, deja `JWT_EXTRA_KEYS={}` y redeploy.
+
+7. Rollback: si el token nuevo falla, restaura `JWT_SECRET` y `JWT_KEY_ID` anteriores, conserva
+   la clave `v2` en `JWT_EXTRA_KEYS` y redeploy.
+
 ## 5. API REST (principales)
 
 | Área | Endpoints |
