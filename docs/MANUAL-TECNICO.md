@@ -98,6 +98,16 @@ en producción no se cae a `SIMULADO` ni a secretos por defecto.
 Tests: `backend/src/test/java/com/magnetixdian/seguridad/`
 (`CifradorAesTest`, `ConfiguracionSeguraTest`, `SecurityConfigRulesTest`).
 
+### Rotación de claves JWT (`JwtService`)
+
+- Clave activa: `JWT_SECRET` con identificador `JWT_KEY_ID` (por defecto `primary`).
+- Claves anteriores: `JWT_EXTRA_KEYS` como **JSON objeto**
+  `{"id1":"base64secret1","id2":"base64secret2"}` (vacío → `{}`).
+- El access token incluye el `kid` en el header; la verificación selecciona la clave por
+  `kid`, lo que permite rotar sin invalidar tokens vigentes. Un `kid` desconocido se rechaza.
+- Rotación: publicar la nueva clave como activa (`JWT_SECRET`/`JWT_KEY_ID`) y mover la anterior
+  a `JWT_EXTRA_KEYS` hasta que expiren los refresh tokens (`JWT_REFRESH_EXPIRATION_MS`).
+
 ## 5. API REST (principales)
 
 | Área | Endpoints |
@@ -183,7 +193,7 @@ Ver [`DEPLOY-FREE.md`](DEPLOY-FREE.md). Resumen:
 | Grupo | Variables |
 | --- | --- |
 | BD | `DB_URL`, `DB_USER`, `DB_PASSWORD` |
-| Seguridad | `JWT_SECRET`, `JWT_EXPIRATION_MS`, `JWT_REFRESH_EXPIRATION_MS`, `CRYPTO_KEY`, `CRYPTO_KEY_ID`, `CRYPTO_EXTRA_KEYS`, `SEGURIDAD_FAIL_FAST`, `AUTH_EXPOSE_TOKEN`, `CORS_ORIGINS`, `FRONTEND_URL` |
+| Seguridad | `JWT_SECRET`, `JWT_KEY_ID`, `JWT_EXTRA_KEYS`, `JWT_EXPIRATION_MS`, `JWT_REFRESH_EXPIRATION_MS`, `CRYPTO_KEY`, `CRYPTO_KEY_ID`, `CRYPTO_EXTRA_KEYS`, `SEGURIDAD_FAIL_FAST`, `AUTH_EXPOSE_TOKEN`, `CORS_ORIGINS`, `FRONTEND_URL` |
 | Pagos | `WOMPI_PUBLIC_KEY`, `WOMPI_INTEGRITY_SECRET`, `WOMPI_EVENTS_SECRET`, `WOMPI_API_TOKEN`, `WOMPI_CHECKOUT_URL`, `WOMPI_API_URL`, `WOMPI_QR_POLL_ATTEMPTS`, `WOMPI_QR_POLL_INTERVAL_MS`, `WOMPI_BREB_QR_SANDBOX_STATUS`, `MERCADOPAGO_ACCESS_TOKEN`, `MERCADOPAGO_WEBHOOK_SECRET`, `PAGOS_EXIGIR_FIRMA_WEBHOOK`, `PAGOS_WEBHOOK_TOLERANCE_SECONDS` |
 | Integraciones | `INTEGRACIONES_EXIGIR_FIRMA_WEBHOOK`, timeouts y reintentos |
 | DIAN | `DIAN_URL_HABILITACION`, `DIAN_URL_PRODUCCION`, timeouts, `DIAN_CATALOGO_*` |

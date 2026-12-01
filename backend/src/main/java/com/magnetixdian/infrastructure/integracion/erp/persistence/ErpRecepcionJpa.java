@@ -7,7 +7,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "erp_recepcion")
+@Table(name = "erp_recepcion", indexes = {
+        @Index(name = "idx_erp_recepcion_compra", columnList = "compra_id")
+})
 public class ErpRecepcionJpa extends ErpBaseJpa {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

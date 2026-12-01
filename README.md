@@ -112,6 +112,8 @@ cd ../frontend && pnpm install --frozen-lockfile && pnpm run lint -- --max-warni
   la pasarela `SIMULADO` con advertencia en logs (sin secretos).
 - Cifrado AES-GCM con rotación: `CRYPTO_KEY`, `CRYPTO_KEY_ID`, `CRYPTO_EXTRA_KEYS`;
   formatos `enc:` (legacy) y `enc:v2:{keyId}:{base64}`.
+- Rotación JWT sin downtime: `JWT_KEY_ID` (clave activa) y `JWT_EXTRA_KEYS` como JSON
+  objeto `{"kid":"base64secret"}` con claves anteriores; el token lleva `kid` en el header.
 - Endpoints públicos: `POST /api/pagos/webhook/**`, `POST /api/registro`,
   `/api/registro/verificar`, `/api/registro/reenviar`, `GET /api/planes`,
   `GET /api/branding/{publicSlug}`, health y auth. Invitaciones y `/api/admin/**` protegidas.
