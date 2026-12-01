@@ -1,5 +1,7 @@
 package com.magnetixdian.application;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.magnetixdian.config.JwtProperties;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
@@ -7,6 +9,8 @@ import io.jsonwebtoken.security.Keys;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -20,6 +24,8 @@ import java.util.stream.Collectors;
  */
 @Service
 public class JwtService {
+
+    private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private final JwtProperties properties;
     private final Map<String, SecretKey> keys;
@@ -73,12 +79,14 @@ public class JwtService {
     }
 
     public String extraerKeyId(String token) {
-        Object kid = Jwts.parser()
-                .build()
-                .parseSignedClaims(token)
-                .getHeader()
-                .get("kid");
-        return kid != null ? kid.toString() : properties.primaryKeyId();
+        try {
+            String header = token.split("\\.", 2)[0];
+            JsonNode json = MAPPER.readTree(Base64.getUrlDecoder().decode(header));
+            JsonNode kid = json.get("kid");
+            return kid != null && !kid.isNull() ? kid.asText() : properties.primaryKeyId();
+        } catch (Exception ex) {
+            return properties.primaryKeyId();
+        }
     }
 
     public boolean esValido(String token, String username) {
