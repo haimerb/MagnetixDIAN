@@ -6,6 +6,7 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
@@ -13,7 +14,10 @@ import jakarta.persistence.Table;
 import java.time.OffsetDateTime;
 
 @Entity
-@Table(name = "documento_asiento")
+@Table(name = "documento_asiento", indexes = {
+        @Index(name = "idx_documento_asiento_documento_radian", columnList = "documento_radian_id"),
+        @Index(name = "idx_documento_asiento_asiento_contable", columnList = "asiento_contable_id")
+})
 public class DocumentoAsientoJpa {
 
     @Id
