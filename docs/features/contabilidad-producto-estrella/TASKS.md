@@ -73,11 +73,12 @@
 - Dependencies: T07
 
 ## T09 - Fixed assets accounting lifecycle
-- [ ] T09.1 Generate acquisition entries.
+- [x] T09.1 Generate acquisition entries.
 - [ ] T09.2 Generate disposal entries.
 - [ ] T09.3 Add category-to-PUC mapping.
 - [ ] T09.4 Add partial/scheduled depreciation.
-- Status: pending
+- Status: in progress
+- Evidence: alta de activo publica `ActivoAdquiridoEvent`; `ContabilizadorEventosErp` registra débito `151405` y crédito `220505` con tipo `ADQUISICION_ACTIVO`; cubierto por `ServicioActivosTest.darAltaPublicaEventoDeAdquisicion` y `ContabilizadorEventosErpTest.contabilizaAdquisicionActivo`.
 - Dependencies: T06, T07
 
 ## T10 - Tax accounting correctness
