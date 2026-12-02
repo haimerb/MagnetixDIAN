@@ -15,6 +15,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -102,6 +103,37 @@ class ServicioAsientosPendientesTest {
         assertEquals(ServicioAsientosPendientes.PENDIENTE, guardado.getEstado());
         assertEquals("BD caída", guardado.getUltimoError());
         assertTrue(guardado.getPayload().contains("VENTA"));
+    }
+
+    @Test
+    void listaPendientesPorEmpresaYEstado() throws Exception {
+        AsientoPendienteJpa pendiente = pendiente(solicitud());
+        pendiente.setId(9L);
+        when(repository.findByEmpresaIdAndEstadoOrderByCreatedAtAsc(1L, ServicioAsientosPendientes.PENDIENTE))
+                .thenReturn(List.of(pendiente));
+
+        var resultado = servicio.listar(1L, null);
+
+        assertEquals(1, resultado.size());
+        assertEquals(9L, resultado.get(0).id());
+        assertEquals("FACTURA", resultado.get(0).origen());
+    }
+
+    @Test
+    void reintentarReprogramaFallidoYProcesa() throws Exception {
+        AsientoPendienteJpa pendiente = pendiente(solicitud());
+        pendiente.setId(9L);
+        pendiente.setEstado(ServicioAsientosPendientes.FALLIDO);
+        pendiente.setIntentos(5);
+        when(repository.findByIdAndEmpresaId(9L, 1L)).thenReturn(Optional.of(pendiente));
+        when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var dto = servicio.reintentar(1L, 9L);
+
+        assertEquals(ServicioAsientosPendientes.PROCESADO, dto.estado());
+        assertEquals(0, dto.intentos());
+        verify(repository, times(2)).save(pendiente);
+        verify(servicioAsientos).crear(eq(1L), any(SolicitudAsientoDto.class));
     }
 
     private AsientoPendienteJpa pendiente(SolicitudAsientoDto solicitud) throws Exception {

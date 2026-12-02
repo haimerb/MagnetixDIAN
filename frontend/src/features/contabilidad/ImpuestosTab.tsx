@@ -3,8 +3,11 @@ import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Grid from '@mui/material/Grid2'
+import IconButton from '@mui/material/IconButton'
 import TextField from '@mui/material/TextField'
+import Tooltip from '@mui/material/Tooltip'
 import CalculateOutlinedIcon from '@mui/icons-material/CalculateOutlined'
+import DownloadOutlinedIcon from '@mui/icons-material/DownloadOutlined'
 import {
   calcularImpuesto,
   listarCalendarioTributario,
@@ -12,6 +15,7 @@ import {
   listarDeclaracionesImpuesto,
   listarResponsabilidadesFiscales,
   listarTarifasImpuesto,
+  descargarPdfDeclaracion,
   type CalendarioTributario,
   type CausacionImpuesto,
   type DeclaracionImpuesto,
@@ -55,6 +59,7 @@ const COLUMNAS_DECLARACIONES: ColumnaTabla[] = [
   { id: 'pagado', label: 'Pagado', align: 'right' },
   { id: 'saldo', label: 'Saldo', align: 'right' },
   { id: 'estado', label: 'Estado' },
+  { id: 'acciones', label: 'Acciones' },
 ]
 
 const COLUMNAS_CALENDARIO: ColumnaTabla[] = [
@@ -146,6 +151,23 @@ export default function ImpuestosTab({ empresaId, cargandoEmpresa }: ImpuestosTa
     },
   }))
 
+  const descargarPdf = async (declaracionId: number) => {
+    if (empresaId == null) return
+    try {
+      const blob = await descargarPdfDeclaracion(empresaId, declaracionId)
+      const url = window.URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `declaracion-${declaracionId}.pdf`
+      document.body.appendChild(a)
+      a.click()
+      window.URL.revokeObjectURL(url)
+      document.body.removeChild(a)
+    } catch {
+      setError('No se pudo descargar el PDF de la declaración.')
+    }
+  }
+
   const filasDeclaraciones: FilaTabla[] = declaraciones.map((declaracion) => ({
     id: declaracion.id,
     celdas: {
@@ -156,6 +178,13 @@ export default function ImpuestosTab({ empresaId, cargandoEmpresa }: ImpuestosTa
       pagado: money(declaracion.totalPagado),
       saldo: money(declaracion.saldo),
       estado: <EstadoChip estado={declaracion.estado} />,
+      acciones: (
+        <Tooltip title="Descargar PDF">
+          <IconButton size="small" onClick={() => descargarPdf(declaracion.id)} aria-label="Descargar PDF">
+            <DownloadOutlinedIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+      ),
     },
   }))
 

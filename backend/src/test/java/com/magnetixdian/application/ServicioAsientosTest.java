@@ -28,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -81,6 +82,58 @@ class ServicioAsientosTest {
         assertEquals(2L, guardado.getPeriodoId());
         assertEquals(2, guardado.getLineas().size());
         assertEquals("Caja", guardado.getLineas().get(0).getDescripcion());
+    }
+
+    @Test
+    void crearPermiteGuardarComoBorrador() {
+        when(asientoRepository.findByEmpresaIdAndOrigenAndOrigenIdAndTipoEvento(
+                1L, "MANUAL", 10L, "MANUAL")).thenReturn(Optional.empty());
+        when(periodoRepository.findVigentePorFecha(1L, LocalDate.of(2026, 3, 15)))
+                .thenReturn(Optional.of(periodo()));
+        when(servicioPlanCuentas.asegurar(1L)).thenReturn(cuentas());
+        when(asientoRepository.saveAndFlush(any(AsientoContableJpa.class))).thenAnswer(invocation -> {
+            AsientoContableJpa asiento = invocation.getArgument(0);
+            asiento.setId(33L);
+            return asiento;
+        });
+
+        AsientoContableDto resultado = servicio.crear(1L, new SolicitudAsientoDto(
+                LocalDate.of(2026, 3, 15), "Ajuste manual", "MANUAL",
+                nuevaSolicitud().lineas(), "MANUAL", 10L, "BORRADOR"));
+
+        assertEquals("BORRADOR", resultado.estado());
+    }
+
+    @Test
+    void cambiarEstadoApruebaAsientoContabilizado() {
+        AsientoContableJpa original = asientoConLineas();
+        when(asientoRepository.findById(9L)).thenReturn(Optional.of(original));
+        when(asientoRepository.save(original)).thenReturn(original);
+
+        AsientoContableDto resultado = servicio.cambiarEstado(1L, 9L, "aprobado");
+
+        assertEquals("APROBADO", resultado.estado());
+        verify(asientoRepository).save(original);
+    }
+
+    @Test
+    void cambiarEstadoRechazaTransicionNoPermitida() {
+        AsientoContableJpa original = asientoConLineas();
+        original.setEstado("APROBADO");
+        when(asientoRepository.findById(9L)).thenReturn(Optional.of(original));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> servicio.cambiarEstado(1L, 9L, "BORRADOR"));
+        verify(asientoRepository, never()).save(any(AsientoContableJpa.class));
+    }
+
+    @Test
+    void reversarRechazaAsientoBorrador() {
+        AsientoContableJpa original = asientoConLineas();
+        original.setEstado("BORRADOR");
+        when(asientoRepository.findById(9L)).thenReturn(Optional.of(original));
+
+        assertThrows(IllegalArgumentException.class, () -> servicio.reversar(1L, 9L));
     }
 
     @Test
@@ -159,6 +212,40 @@ class ServicioAsientosTest {
         verify(periodoRepository).save(periodo);
     }
 
+    @Test
+    void cerrarPeriodoGeneraAperturaEnPeriodoSiguiente() {
+        PeriodoContableJpa periodo = periodo();
+        PeriodoContableJpa siguiente = periodoAbril();
+        when(periodoRepository.findById(2L)).thenReturn(Optional.of(periodo));
+        when(asientoRepository.findByEmpresaIdAndOrigenAndOrigenIdAndTipoEvento(
+                1L, "CIERRE", 2L, "CIERRE")).thenReturn(Optional.empty());
+        when(asientoRepository.findByEmpresaIdAndOrigenAndOrigenIdAndTipoEvento(
+                1L, "APERTURA", 3L, "APERTURA")).thenReturn(Optional.empty());
+        when(asientoRepository.findByEmpresaIdAndPeriodoIdOrderByNumeroAsc(1L, 2L))
+                .thenReturn(List.of(asientoConMovimientos()));
+        when(periodoRepository.findByEmpresaIdAndAnioAndMes(1L, 2026, 4))
+                .thenReturn(Optional.of(siguiente));
+        when(servicioPlanCuentas.asegurar(1L)).thenReturn(cuentas());
+        when(asientoRepository.saveAndFlush(any(AsientoContableJpa.class))).thenAnswer(invocation -> {
+            AsientoContableJpa asiento = invocation.getArgument(0);
+            asiento.setId("CIERRE".equals(asiento.getTipoEvento()) ? 32L : 33L);
+            return asiento;
+        });
+
+        servicio.cerrarPeriodo(1L, 2L);
+
+        ArgumentCaptor<AsientoContableJpa> captor = ArgumentCaptor.forClass(AsientoContableJpa.class);
+        verify(asientoRepository, times(2)).saveAndFlush(captor.capture());
+        AsientoContableJpa apertura = captor.getAllValues().stream()
+                .filter(asiento -> "APERTURA".equals(asiento.getTipoEvento()))
+                .findFirst().orElseThrow();
+        assertEquals(3L, apertura.getPeriodoId());
+        assertEquals(LocalDate.of(2026, 4, 1), apertura.getFecha());
+        assertEquals(0, apertura.getTotalDebito().compareTo(apertura.getTotalCredito()));
+        assertEquals(0, apertura.getTotalDebito().compareTo(new BigDecimal("1390.00")));
+        assertEquals("APERTURA", apertura.getOrigen());
+    }
+
     private static SolicitudAsientoDto nuevaSolicitud() {
         return new SolicitudAsientoDto(LocalDate.of(2026, 3, 15), "Ajuste manual", "MANUAL",
                 List.of(
@@ -181,9 +268,22 @@ class ServicioAsientosTest {
         return periodo;
     }
 
+    private static PeriodoContableJpa periodoAbril() {
+        PeriodoContableJpa periodo = new PeriodoContableJpa();
+        periodo.setId(3L);
+        periodo.setEmpresaId(1L);
+        periodo.setAnio(2026);
+        periodo.setMes(4);
+        periodo.setFechaDesde(LocalDate.of(2026, 4, 1));
+        periodo.setFechaHasta(LocalDate.of(2026, 4, 30));
+        periodo.setEstado("ABIERTO");
+        return periodo;
+    }
+
     private static Map<String, CuentaContableJpa> cuentas() {
         Map<String, CuentaContableJpa> cuentas = new LinkedHashMap<>();
         cuentas.put("110505", cuenta("110505", "Caja", "ACTIVO", "DEUDORA"));
+        cuentas.put("220505", cuenta("220505", "Proveedores", "PASIVO", "ACREEDORA"));
         cuentas.put("420505", cuenta("420505", "Ventas", "INGRESO", "ACREEDORA"));
         cuentas.put("610505", cuenta("610505", "Gastos", "EGRESO", "DEUDORA"));
         cuentas.put("399999", cuenta("399999", "Cierre", "EGRESO", "DEUDORA"));
@@ -230,11 +330,12 @@ class ServicioAsientosTest {
         asiento.setTipoEvento("RADIAN");
         asiento.setEstado("CONTABILIZADO");
         asiento.setPeriodoId(2L);
-        asiento.setTotalDebito(new BigDecimal("1390.00"));
-        asiento.setTotalCredito(new BigDecimal("1390.00"));
+        asiento.setTotalDebito(new BigDecimal("1590.00"));
+        asiento.setTotalCredito(new BigDecimal("1590.00"));
         asiento.agregarLinea(linea(1, cuentas.get("110505"), new BigDecimal("1390"), BigDecimal.ZERO));
         asiento.agregarLinea(linea(2, cuentas.get("420505"), BigDecimal.ZERO, new BigDecimal("1190")));
         asiento.agregarLinea(linea(3, cuentas.get("610505"), new BigDecimal("200"), BigDecimal.ZERO));
+        asiento.agregarLinea(linea(4, cuentas.get("220505"), BigDecimal.ZERO, new BigDecimal("400")));
         return asiento;
     }
 

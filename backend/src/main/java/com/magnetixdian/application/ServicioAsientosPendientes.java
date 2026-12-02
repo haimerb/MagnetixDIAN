@@ -3,6 +3,7 @@ package com.magnetixdian.application;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.magnetixdian.infrastructure.persistence.AsientoPendienteJpa;
 import com.magnetixdian.infrastructure.persistence.AsientoPendienteRepository;
+import com.magnetixdian.interfaces.dto.AsientoPendienteDto;
 import com.magnetixdian.interfaces.dto.SolicitudAsientoDto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -67,6 +68,33 @@ public class ServicioAsientosPendientes {
         return repository.findByEstadoOrderByCreatedAtAsc(PENDIENTE);
     }
 
+    @Transactional(readOnly = true)
+    public List<AsientoPendienteDto> listar(Long empresaId, String estado) {
+        String filtro = estado == null || estado.isBlank() ? PENDIENTE : estado.trim().toUpperCase();
+        if (!ESTADOS_REGISTRADOS.contains(filtro)) {
+            throw new IllegalArgumentException("Estado de asiento pendiente inválido: " + estado);
+        }
+        return repository.findByEmpresaIdAndEstadoOrderByCreatedAtAsc(empresaId, filtro).stream()
+                .map(this::toDto)
+                .toList();
+    }
+
+    public AsientoPendienteDto reintentar(Long empresaId, Long pendienteId) {
+        AsientoPendienteJpa pendiente = repository.findByIdAndEmpresaId(pendienteId, empresaId)
+                .orElseThrow(() -> new IllegalArgumentException("Asiento pendiente no encontrado"));
+        if (PROCESADO.equals(pendiente.getEstado())) {
+            throw new IllegalStateException("El asiento pendiente ya fue procesado.");
+        }
+        if (FALLIDO.equals(pendiente.getEstado())) {
+            pendiente.setEstado(PENDIENTE);
+            pendiente.setIntentos(0);
+            pendiente.setUpdatedAt(OffsetDateTime.now());
+            repository.save(pendiente);
+        }
+        procesar(pendiente);
+        return toDto(pendiente);
+    }
+
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public boolean procesar(AsientoPendienteJpa pendiente) {
         try {
@@ -94,6 +122,12 @@ public class ServicioAsientosPendientes {
         for (AsientoPendienteJpa pendiente : listarPendientes()) {
             procesar(pendiente);
         }
+    }
+
+    private AsientoPendienteDto toDto(AsientoPendienteJpa pendiente) {
+        return new AsientoPendienteDto(pendiente.getId(), pendiente.getOrigen(), pendiente.getOrigenId(),
+                pendiente.getTipoEvento(), pendiente.getFecha(), pendiente.getEstado(), pendiente.getIntentos(),
+                pendiente.getUltimoError(), pendiente.getCreatedAt(), pendiente.getUpdatedAt());
     }
 
     private String serializar(SolicitudAsientoDto solicitud) {

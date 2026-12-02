@@ -7,12 +7,12 @@ import Grid from '@mui/material/Grid2'
 import Skeleton from '@mui/material/Skeleton'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
+import AccountBalanceOutlinedIcon from '@mui/icons-material/AccountBalanceOutlined'
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline'
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined'
-import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline'
 import InboxOutlinedIcon from '@mui/icons-material/InboxOutlined'
 import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined'
-import { api } from '../api/client'
+import { api, listarAsientosContables, listarCuentasPuc, listarPeriodosContables } from '../api/client'
 import type { MedioMagnetico } from '../api/client'
 import EstadoChip from '../components/ui/EstadoChip'
 import EmptyState from '../components/ui/EmptyState'
@@ -22,7 +22,7 @@ import StatCard from '../components/ui/StatCard'
 import { srOnly } from '../components/ui/srOnly'
 import { useEmpresaActiva } from '../features/auth/useEmpresaActiva'
 
-const ACCESOS_RAPIDOS = [
+const ACCESOS_PRINCIPALES = [
   {
     to: '/app/facturacion/nueva',
     etiqueta: 'Facturar',
@@ -30,31 +30,59 @@ const ACCESOS_RAPIDOS = [
     icono: <ReceiptLongOutlinedIcon />,
   },
   {
-    to: '/app/contabilidad/asentar-facturacion',
-    etiqueta: 'Contabilizar',
-    descripcion: 'Asiente la facturación y revise sus asientos.',
+    to: '/app/contabilidad?tab=asientos',
+    etiqueta: 'Asientos',
+    descripcion: 'Revise y registre movimientos contables.',
+    icono: <AccountBalanceOutlinedIcon />,
+  },
+  {
+    to: '/app/contabilidad?tab=periodos',
+    etiqueta: 'Periodos',
+    descripcion: 'Abra, cierre y audite periodos contables.',
     icono: <CheckCircleOutlineIcon />,
   },
   {
-    to: '/app/erp/exogena',
-    etiqueta: 'Cumplir con la DIAN',
+    to: '/app/contabilidad?tab=exogena',
+    etiqueta: 'Exógena',
     descripcion: 'Genere y valide la información exógena.',
     icono: <DescriptionOutlinedIcon />,
   },
+]
+
+const MODULOS_CONTABLES = [
+  { to: '/app/contabilidad?tab=asientos', etiqueta: 'Asientos' },
+  { to: '/app/contabilidad?tab=puc', etiqueta: 'PUC' },
+  { to: '/app/contabilidad?tab=periodos', etiqueta: 'Periodos' },
+  { to: '/app/contabilidad?tab=activos', etiqueta: 'Activos fijos' },
+  { to: '/app/contabilidad?tab=exogena', etiqueta: 'Exógena' },
+  { to: '/app/contabilidad?tab=libros', etiqueta: 'Libros' },
+  { to: '/app/contabilidad?tab=balances', etiqueta: 'Balances' },
+  { to: '/app/contabilidad?tab=impuestos', etiqueta: 'Impuestos' },
 ]
 
 export default function DashboardPage() {
   const navigate = useNavigate()
   const { empresaId, cargando: cargandoEmpresa } = useEmpresaActiva()
   const [medios, setMedios] = useState<MedioMagnetico[]>([])
+  const [asientos, setAsientos] = useState<number>(0)
+  const [periodosAbiertos, setPeriodosAbiertos] = useState<number>(0)
+  const [periodosCerrados, setPeriodosCerrados] = useState<number>(0)
+  const [cuentasPuc, setCuentasPuc] = useState<number>(0)
   const [cargando, setCargando] = useState(true)
+  const [cargandoContabilidad, setCargandoContabilidad] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [errorContabilidad, setErrorContabilidad] = useState<string | null>(null)
   const [recarga, setRecarga] = useState(0)
 
   useEffect(() => {
     if (empresaId == null) {
       setMedios([])
       setCargando(false)
+      setAsientos(0)
+      setPeriodosAbiertos(0)
+      setPeriodosCerrados(0)
+      setCuentasPuc(0)
+      setCargandoContabilidad(false)
       return
     }
     setCargando(true)
@@ -66,33 +94,56 @@ export default function DashboardPage() {
       .finally(() => setCargando(false))
   }, [empresaId, recarga])
 
-  const sinErrores = medios.filter((m) => m.estado === 'VALIDADO' || m.estado === 'XML_GENERADO').length
-  const conErrores = medios.filter((m) => m.estado === 'VALIDADO_CON_ERRORES').length
-  const valorMetrica = (valor: number) =>
-    cargando ? <Skeleton variant="text" width={64} height={44} /> : error ? '—' : valor
+  useEffect(() => {
+    if (empresaId == null) {
+      setCargandoContabilidad(false)
+      return
+    }
+    setCargandoContabilidad(true)
+    setErrorContabilidad(null)
+    Promise.allSettled([
+      listarAsientosContables(empresaId),
+      listarPeriodosContables(empresaId),
+      listarCuentasPuc(empresaId),
+    ]).then(([asientosRes, periodosRes, pucRes]) => {
+      if (asientosRes.status === 'fulfilled') setAsientos(asientosRes.value.length)
+      if (periodosRes.status === 'fulfilled') {
+        setPeriodosAbiertos(periodosRes.value.filter((periodo) => periodo.estado === 'ABIERTO').length)
+        setPeriodosCerrados(periodosRes.value.filter((periodo) => periodo.estado === 'CERRADO').length)
+      }
+      if (pucRes.status === 'fulfilled') setCuentasPuc(pucRes.value.length)
+      if (asientosRes.status === 'rejected' || periodosRes.status === 'rejected' || pucRes.status === 'rejected') {
+        setErrorContabilidad('No se pudieron cargar los indicadores contables.')
+      }
+      setCargandoContabilidad(false)
+    })
+  }, [empresaId, recarga])
+
+  const valorMetrica = (valor: number, cargandoValor: boolean) =>
+    cargandoValor ? <Skeleton variant="text" width={64} height={44} /> : error ? '—' : valor
 
   return (
     <Box component="section" sx={{ display: 'grid', gap: { xs: 3, md: 4 } }}>
       <PageHeader
         overline="Inicio"
-        title="De la venta a la factura, sin fricción"
-        subtitle="Facture, contabilice y cumpla con la DIAN desde un solo lugar."
+        title="Contabilidad que cierra el ciclo"
+        subtitle="Asiente, concilie y cumpla con la DIAN desde un solo lugar."
         actions={
           <>
             <Button variant="contained" onClick={() => navigate('/app/facturacion/nueva')}>
               Facturar ahora
             </Button>
-            <Button variant="outlined" onClick={() => navigate('/app/contabilidad/asentar-facturacion')}>
-              Asentar facturación
+            <Button variant="outlined" onClick={() => navigate('/app/contabilidad?tab=asientos')}>
+              Ir a contabilidad
             </Button>
           </>
         }
       />
 
-      <SectionCard title="Su operación, en orden" subtitle="Tres pasos para cerrar el ciclo de cada factura.">
+      <SectionCard title="Contabilidad, paso a paso" subtitle="Accesos directos para cerrar el ciclo de cada operación.">
         <Grid container spacing={2}>
-          {ACCESOS_RAPIDOS.map(({ to, etiqueta, descripcion, icono }) => (
-            <Grid key={to} size={{ xs: 12, md: 4 }}>
+          {ACCESOS_PRINCIPALES.map(({ to, etiqueta, descripcion, icono }) => (
+            <Grid key={to} size={{ xs: 12, md: 3 }}>
               <Button
                 fullWidth
                 variant="outlined"
@@ -120,28 +171,37 @@ export default function DashboardPage() {
       </SectionCard>
 
       <Grid container spacing={2}>
-        <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <StatCard
-            label="Reportes del año gravable"
-            value={valorMetrica(medios.length)}
+            label="Asientos contables"
+            value={valorMetrica(asientos, cargandoContabilidad)}
             tone="primary"
-            icon={<DescriptionOutlinedIcon />}
+            icon={<AccountBalanceOutlinedIcon />}
           />
         </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <StatCard
-            label="Sin errores de validación"
-            value={valorMetrica(sinErrores)}
+            label="Periodos abiertos"
+            value={valorMetrica(periodosAbiertos, cargandoContabilidad)}
+            tone="warning"
+            icon={<CheckCircleOutlineIcon />}
+          />
+        </Grid>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+          <StatCard
+            label="Periodos cerrados"
+            value={valorMetrica(periodosCerrados, cargandoContabilidad)}
             tone="success"
             icon={<CheckCircleOutlineIcon />}
           />
         </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <StatCard
-            label="Con errores por corregir"
-            value={valorMetrica(conErrores)}
-            tone="warning"
-            icon={<ErrorOutlineIcon />}
+            label="Cuentas P
+UC"
+            value={valorMetrica(cuentasPuc, cargandoContabilidad)}
+            tone="primary"
+            icon={<DescriptionOutlinedIcon />}
           />
         </Grid>
       </Grid>
@@ -151,6 +211,31 @@ export default function DashboardPage() {
           No tiene una empresa asignada. Contacte al administrador para vincular su cuenta a una empresa.
         </Alert>
       )}
+
+      {errorContabilidad && (
+        <Alert
+          severity="error"
+          action={
+            <Button color="inherit" size="small" onClick={() => setRecarga((n) => n + 1)}>
+              Reintentar
+            </Button>
+          }
+        >
+          {errorContabilidad}
+        </Alert>
+      )}
+
+      <SectionCard title="Módulos contables" subtitle="Entre directamente a cada área de la contabilidad.">
+        <Grid container spacing={1.5}>
+          {MODULOS_CONTABLES.map(({ to, etiqueta }) => (
+            <Grid key={to} size={{ xs: 6, sm: 4, md: 3 }}>
+              <Button fullWidth variant="text" onClick={() => navigate(to)}>
+                {etiqueta}
+              </Button>
+            </Grid>
+          ))}
+        </Grid>
+      </SectionCard>
 
       {error && (
         <Alert
