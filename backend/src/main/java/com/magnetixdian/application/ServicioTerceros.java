@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 
 @Service
@@ -71,6 +72,23 @@ public class ServicioTerceros {
                 solicitud.nombre().trim(), solicitud.municipio(),
                 solicitud.pais() == null || solicitud.pais().isBlank() ? "CO" : solicitud.pais().trim(), activo);
         return buscar(empresaId, tipoDocumento, numeroDocumento);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<Long> buscarIdPorDocumento(Long empresaId, String documento) {
+        if (documento == null || documento.isBlank()) {
+            return Optional.empty();
+        }
+        String numeroDocumento = documento.trim();
+        if (numeroDocumento.contains("-")) {
+            numeroDocumento = numeroDocumento.split("-", 2)[0].trim();
+        }
+        List<Long> ids = jdbc.query("""
+                SELECT id FROM tercero_contable
+                WHERE empresa_id = ? AND numero_documento = ?
+                ORDER BY id LIMIT 1
+                """, (rs, fila) -> rs.getLong("id"), empresaId, numeroDocumento);
+        return ids.stream().findFirst();
     }
 
     private TerceroContableDto buscar(Long empresaId, String tipoDocumento, String numeroDocumento) {

@@ -1,5 +1,7 @@
 package com.magnetixdian.application.erp;
 
+import com.magnetixdian.domain.erp.evento.ActivoAdquiridoEvent;
+import com.magnetixdian.domain.erp.evento.ActivoDadoBajaEvent;
 import com.magnetixdian.domain.erp.evento.DepreciacionCalculadaEvent;
 import com.magnetixdian.domain.erp.modelo.EstadoErp;
 import com.magnetixdian.infrastructure.integracion.erp.persistence.ErpActivoJpa;
@@ -60,7 +62,11 @@ public class ServicioActivos {
         e.setEstado(EstadoErp.ACTIVO.name());
         e.setObservaciones(r.observaciones());
         try {
-            return toDto(activos.save(e));
+            ErpActivoJpa guardado = activos.save(e);
+            publicador.publicar(new ActivoAdquiridoEvent(empresaId, guardado.getId(), guardado.getCodigo(),
+                    guardado.getNombre(), guardado.getCategoria(), guardado.getFechaAlta(),
+                    guardado.getValorAdquisicion(), OffsetDateTime.now()));
+            return toDto(guardado);
         } catch (DataIntegrityViolationException ex) {
             String causa = ex.getMostSpecificCause().getMessage();
             if (causa != null && causa.contains("uq_erp_activo_empresa_codigo")) throw new IllegalArgumentException(mensajeCodigoDuplicado);
@@ -107,10 +113,15 @@ public class ServicioActivos {
     public ActivoDto darBaja(Long empresaId, Long activoId, BajaActivoRequestDto r) {
         ErpActivoJpa activo = activos.findByIdAndEmpresaId(activoId, empresaId)
                 .orElseThrow(() -> new IllegalArgumentException("Activo no encontrado"));
+        if (EstadoErp.BAJA.name().equals(activo.getEstado())) throw new IllegalArgumentException("El activo ya está dado de baja");
         activo.setEstado(EstadoErp.BAJA.name());
         activo.setFechaBaja(r == null || r.fechaBaja() == null ? LocalDate.now() : r.fechaBaja());
         if (r != null && r.motivo() != null && !r.motivo().isBlank()) activo.setObservaciones(r.motivo());
-        return toDto(activos.save(activo));
+        ErpActivoJpa guardado = activos.save(activo);
+        publicador.publicar(new ActivoDadoBajaEvent(empresaId, guardado.getId(), guardado.getCodigo(),
+                guardado.getCategoria(), guardado.getFechaBaja(), guardado.getValorAdquisicion(),
+                guardado.getDepreciacionAcumulada(), guardado.getValorLibros(), OffsetDateTime.now()));
+        return toDto(guardado);
     }
 
     @Transactional(readOnly = true)

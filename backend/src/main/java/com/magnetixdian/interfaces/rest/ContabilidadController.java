@@ -1,6 +1,7 @@
 package com.magnetixdian.interfaces.rest;
 
 import com.magnetixdian.application.ServicioAsientos;
+import com.magnetixdian.application.ServicioAsientosPendientes;
 import com.magnetixdian.application.ServicioCentrosCosto;
 import com.magnetixdian.application.ServicioConciliacion;
 import com.magnetixdian.application.ServicioContabilizacion;
@@ -9,6 +10,7 @@ import com.magnetixdian.application.ServicioPlanCuentas;
 import com.magnetixdian.application.ServicioReportesContables;
 import com.magnetixdian.application.ServicioTerceros;
 import com.magnetixdian.interfaces.dto.AsientoContableDto;
+import com.magnetixdian.interfaces.dto.AsientoPendienteDto;
 import com.magnetixdian.interfaces.dto.BalanceComprobacionDto;
 import com.magnetixdian.interfaces.dto.CentroCostoDto;
 import com.magnetixdian.interfaces.dto.CuentaContableDto;
@@ -25,6 +27,7 @@ import com.magnetixdian.interfaces.dto.SolicitudAsientoDto;
 import com.magnetixdian.interfaces.dto.SolicitudCentroCostoDto;
 import com.magnetixdian.interfaces.dto.SolicitudConciliacionTesoreriaDto;
 import com.magnetixdian.interfaces.dto.SolicitudCuentaContableDto;
+import com.magnetixdian.interfaces.dto.SolicitudEstadoAsientoDto;
 import com.magnetixdian.interfaces.dto.SolicitudPeriodoDto;
 import com.magnetixdian.interfaces.dto.SolicitudTerceroDto;
 import com.magnetixdian.interfaces.dto.TerceroContableDto;
@@ -35,6 +38,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -58,6 +62,7 @@ public class ContabilidadController {
     private ServicioPeriodos servicioPeriodos;
     private ServicioCentrosCosto servicioCentrosCosto;
     private ServicioTerceros servicioTerceros;
+    private ServicioAsientosPendientes servicioAsientosPendientes;
 
     public ContabilidadController(ServicioContabilizacion servicioContabilizacion,
                                   ServicioConciliacion servicioConciliacion,
@@ -89,6 +94,11 @@ public class ContabilidadController {
     @Autowired(required = false)
     public void setServicioTerceros(ServicioTerceros servicioTerceros) {
         this.servicioTerceros = servicioTerceros;
+    }
+
+    @Autowired(required = false)
+    public void setServicioAsientosPendientes(ServicioAsientosPendientes servicioAsientosPendientes) {
+        this.servicioAsientosPendientes = servicioAsientosPendientes;
     }
 
     @GetMapping("/puc")
@@ -136,13 +146,7 @@ public class ContabilidadController {
         return ResponseEntity.ok(servicioPeriodos.crear(empresaId, solicitud));
     }
 
-    @PutMapping("/periodos/{periodoId}/cerrar-registro")
-    public ResponseEntity<PeriodoContableDto> cerrarRegistroPeriodo(@PathVariable Long empresaId,
-                                                                    @PathVariable Long periodoId,
-                                                                    Authentication authentication) {
-        autorizacion.verificar(empresaId, authentication);
-        return ResponseEntity.ok(servicioPeriodos.cerrar(empresaId, periodoId));
-    }
+
 
     @GetMapping("/centros-costo")
     public ResponseEntity<List<CentroCostoDto>> centrosCosto(@PathVariable Long empresaId,
@@ -198,6 +202,34 @@ public class ContabilidadController {
                                                            Authentication authentication) {
         autorizacion.verificar(empresaId, authentication);
         return ResponseEntity.ok(servicioAsientos.crear(empresaId, solicitud));
+    }
+
+    @PatchMapping("/asientos/{asientoId}/estado")
+    public ResponseEntity<AsientoContableDto> cambiarEstadoAsiento(
+            @PathVariable Long empresaId,
+            @PathVariable Long asientoId,
+            @RequestBody SolicitudEstadoAsientoDto solicitud,
+            Authentication authentication) {
+        autorizacion.verificar(empresaId, authentication);
+        return ResponseEntity.ok(servicioAsientos.cambiarEstado(empresaId, asientoId, solicitud.estado()));
+    }
+
+    @GetMapping("/asientos-pendientes")
+    public ResponseEntity<List<AsientoPendienteDto>> asientosPendientes(
+            @PathVariable Long empresaId,
+            @RequestParam(value = "estado", required = false) String estado,
+            Authentication authentication) {
+        autorizacion.verificar(empresaId, authentication);
+        return ResponseEntity.ok(servicioAsientosPendientes.listar(empresaId, estado));
+    }
+
+    @PostMapping("/asientos-pendientes/{pendienteId}/reintentar")
+    public ResponseEntity<AsientoPendienteDto> reintentarAsientoPendiente(
+            @PathVariable Long empresaId,
+            @PathVariable Long pendienteId,
+            Authentication authentication) {
+        autorizacion.verificar(empresaId, authentication);
+        return ResponseEntity.ok(servicioAsientosPendientes.reintentar(empresaId, pendienteId));
     }
 
     @PostMapping("/asientos/{asientoId}/reversar")
