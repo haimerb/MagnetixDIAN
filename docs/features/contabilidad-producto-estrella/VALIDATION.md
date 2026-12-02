@@ -6,9 +6,9 @@
 - 2026-12-01: Issue #330 -> OPEN.
 
 ## Passed
-- 2026-12-02: backend `mvn clean package` -> 617 tests, 0 failures, 0 errors.
+- 2026-12-02: backend `mvn clean package` -> 619 tests, 0 failures, 0 errors.
 - 2026-12-02: `ServicioAsientosTest`, `ServicioPeriodosTest`, `ServicioAsientosNumeracionTest` -> pass.
-- 2026-12-02: `ServicioActivosTest`, `ContabilizadorEventosErpTest` -> pass (T09.1).
+- 2026-12-02: `ServicioActivosTest`, `ContabilizadorEventosErpTest` -> pass (T09.1/T09.2).
 - 2026-12-02: `ServicioAsientosPendientesTest`, `ServicioVentasTest` -> pass.
 - 2026-12-02: frontend `pnpm run lint -- --max-warnings=0 && pnpm run test && pnpm run build` -> pass, 65 tests.
 - T02 navigation tests/build.
@@ -17,9 +17,10 @@
 - T07 entry status, manual UI, reversal, and concurrent numbering tests.
 - T08 ERP traceability and pending retry tests.
 - T09.1 fixed asset acquisition event and entry tests.
+- T09.2 fixed asset disposal event, duplicate rejection, and entry tests.
 
 ## Pending
-- T09.2-T09.4 fixed asset lifecycle tests.
+- T09.3-T09.4 fixed asset lifecycle tests.
 - T10 tax report tests.
 - T11 exogena XSD/mapping tests.
 - T12 report/reconciliation/performance tests.
