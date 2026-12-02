@@ -75,7 +75,7 @@
 ## T09 - Fixed assets accounting lifecycle
 - [x] T09.1 Generate acquisition entries.
 - [x] T09.2 Generate disposal entries.
-- [ ] T09.3 Add category-to-PUC mapping.
+- [x] T09.3 Add category-to-PUC mapping.
 - [ ] T09.4 Add partial/scheduled depreciation.
 - Status: in progress
 - Evidence: alta de activo publica `ActivoAdquiridoEvent` (débito `151405` / crédito `220505`, tipo `ADQUISICION_ACTIVO`); baja publica `ActivoDadoBajaEvent` (débito `159215` + `531020`, crédito `151405`, tipo `BAJA_ACTIVO`); cubierto por `ServicioActivosTest` y `ContabilizadorEventosErpTest`.

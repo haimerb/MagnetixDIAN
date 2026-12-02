@@ -6,7 +6,7 @@
 - 2026-12-01: Issue #330 -> OPEN.
 
 ## Passed
-- 2026-12-02: backend `mvn clean package` -> 619 tests, 0 failures, 0 errors.
+- 2026-12-02: backend `mvn clean package` -> 623 tests, 0 failures, 0 errors (T09.3 adds 4 tests).
 - 2026-12-02: `ServicioAsientosTest`, `ServicioPeriodosTest`, `ServicioAsientosNumeracionTest` -> pass.
 - 2026-12-02: `ServicioActivosTest`, `ContabilizadorEventosErpTest` -> pass (T09.1/T09.2).
 - 2026-12-02: `ServicioAsientosPendientesTest`, `ServicioVentasTest` -> pass.
@@ -18,6 +18,7 @@
 - T08 ERP traceability and pending retry tests.
 - T09.1 fixed asset acquisition event and entry tests.
 - T09.2 fixed asset disposal event, duplicate rejection, and entry tests.
+- T09.3 category-to-PUC mapping tests: `MapeoCuentasActivoTest` (2), `ContabilizadorEventosErpTest` software acquisition/disposal (2), `ServicioActivosTest` category assertion (1).
 
 ## Pending
 - T09.3-T09.4 fixed asset lifecycle tests.

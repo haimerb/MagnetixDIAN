@@ -1,9 +1,9 @@
 # Checkpoint
 
 Updated: 2026-12-02
-Branch / HEAD: feature/330-erp-contable-producto-estrella / 87aa6e4
+Branch / HEAD: feature/330-erp-contable-producto-estrella / b45401c
 Active task: T09
-Active subtask: T09.3
+Active subtask: T09.4
 Status: pending
 
 ## Completed behavior
@@ -23,7 +23,7 @@ Status: pending
 
 ## Work in progress
 - T09 fixed assets accounting lifecycle in progress: T09.1 acquisition and T09.2 disposal entries done.
-- Next: T09.3 category-to-PUC mapping.
+- Next: T09.4 partial/scheduled depreciation.
 
 ## Validation performed
 - 2026-12-02: `mvn clean package` -> BUILD SUCCESS, 619 tests, 0 failures.
