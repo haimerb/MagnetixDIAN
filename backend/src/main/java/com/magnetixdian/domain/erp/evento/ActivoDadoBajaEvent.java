@@ -8,6 +8,7 @@ public record ActivoDadoBajaEvent(
         Long empresaId,
         Long activoId,
         String codigo,
+        String categoria,
         LocalDate fechaBaja,
         BigDecimal valorAdquisicion,
         BigDecimal depreciacionAcumulada,

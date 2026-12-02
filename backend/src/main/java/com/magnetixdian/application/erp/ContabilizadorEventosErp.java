@@ -3,6 +3,7 @@ package com.magnetixdian.application.erp;
 import com.magnetixdian.application.ServicioAsientos;
 import com.magnetixdian.application.ServicioAsientosPendientes;
 import com.magnetixdian.application.ServicioTerceros;
+import com.magnetixdian.domain.contabilidad.MapeoCuentasActivo;
 import com.magnetixdian.domain.contabilidad.PlanCuentas;
 import com.magnetixdian.domain.erp.evento.ActivoAdquiridoEvent;
 import com.magnetixdian.domain.erp.evento.ActivoDadoBajaEvent;
@@ -209,9 +210,10 @@ public class ContabilizadorEventosErp {
         }
         String codigo = texto(evento.codigo(), String.valueOf(evento.activoId()));
         String nombre = texto(evento.nombre(), "Activo " + codigo);
+        String cuentaActivo = MapeoCuentasActivo.cuenta(evento.categoria());
         LocalDate fecha = evento.fechaAlta() != null ? evento.fechaAlta() : LocalDate.now();
         List<SolicitudLineaAsientoDto> lineas = List.of(
-                new SolicitudLineaAsientoDto(PlanCuentas.EQUIPO_OFICINA,
+                new SolicitudLineaAsientoDto(cuentaActivo,
                         "Adquisición activo " + codigo + " - " + nombre, valor, CERO, null, null, valor, null),
                 new SolicitudLineaAsientoDto(PlanCuentas.PROVEEDORES,
                         "Proveedor adquisición activo " + codigo, CERO, valor, null, null, valor, null));
@@ -232,6 +234,7 @@ public class ContabilizadorEventosErp {
             return;
         }
         String codigo = texto(evento.codigo(), String.valueOf(evento.activoId()));
+        String cuentaActivo = MapeoCuentasActivo.cuenta(evento.categoria());
         LocalDate fecha = evento.fechaBaja() != null ? evento.fechaBaja() : LocalDate.now();
         List<SolicitudLineaAsientoDto> lineas = new ArrayList<>();
         if (depreciacionAcumulada.signum() > 0) {
@@ -242,7 +245,7 @@ public class ContabilizadorEventosErp {
             lineas.add(new SolicitudLineaAsientoDto(PlanCuentas.PERDIDA_RETIRO_ACTIVOS,
                     "Pérdida por baja activo " + codigo, valorLibros, CERO, null, null, valorAdquisicion, null));
         }
-        lineas.add(new SolicitudLineaAsientoDto(PlanCuentas.EQUIPO_OFICINA,
+        lineas.add(new SolicitudLineaAsientoDto(cuentaActivo,
                 "Baja activo " + codigo, CERO, valorAdquisicion, null, null, valorAdquisicion, null));
         crearAsiento(evento.empresaId(), fecha, "Contabilización baja activo " + codigo,
                 TIPO_BAJA_ACTIVO, ORIGEN_ACTIVO, evento.activoId(), lineas);

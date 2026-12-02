@@ -119,8 +119,8 @@ public class ServicioActivos {
         if (r != null && r.motivo() != null && !r.motivo().isBlank()) activo.setObservaciones(r.motivo());
         ErpActivoJpa guardado = activos.save(activo);
         publicador.publicar(new ActivoDadoBajaEvent(empresaId, guardado.getId(), guardado.getCodigo(),
-                guardado.getFechaBaja(), guardado.getValorAdquisicion(), guardado.getDepreciacionAcumulada(),
-                guardado.getValorLibros(), OffsetDateTime.now()));
+                guardado.getCategoria(), guardado.getFechaBaja(), guardado.getValorAdquisicion(),
+                guardado.getDepreciacionAcumulada(), guardado.getValorLibros(), OffsetDateTime.now()));
         return toDto(guardado);
     }
 

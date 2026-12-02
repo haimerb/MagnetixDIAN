@@ -166,11 +166,35 @@ class ContabilizadorEventosErpTest {
     }
 
     @Test
+    void contabilizaAdquisicionSoftwareConCuenta170505() {
+        prepararGuardado(ContabilizadorEventosErp.ORIGEN_ACTIVO, 4L,
+                ContabilizadorEventosErp.TIPO_ADQUISICION_ACTIVO);
+
+        contabilizador.contabilizarAdquisicionActivo(new ActivoAdquiridoEvent(1L, 4L, "ACT-0002",
+                "Licencia anual", "Software", FECHA, new BigDecimal("1000"),
+                OffsetDateTime.parse("2026-03-15T09:00:00Z")));
+
+        AsientoContableJpa guardado = capturarAsiento();
+        assertEquals("170505", guardado.getLineas().get(0).getCuentaContable().getCodigo());
+    }
+
+    @Test
+    void contabilizaBajaSoftwareConCuenta170505() {
+        prepararGuardado(ContabilizadorEventosErp.ORIGEN_ACTIVO, 5L,
+                ContabilizadorEventosErp.TIPO_BAJA_ACTIVO);
+
+        contabilizador.contabilizarBajaActivo(activoDadoBaja("Licencia de software"));
+
+        AsientoContableJpa guardado = capturarAsiento();
+        assertEquals("170505", guardado.getLineas().get(2).getCuentaContable().getCodigo());
+    }
+
+    @Test
     void contabilizaBajaActivo() {
         prepararGuardado(ContabilizadorEventosErp.ORIGEN_ACTIVO, 5L,
                 ContabilizadorEventosErp.TIPO_BAJA_ACTIVO);
 
-        contabilizador.contabilizarBajaActivo(activoDadoBaja());
+        contabilizador.contabilizarBajaActivo(activoDadoBaja("Equipo de oficina"));
 
         AsientoContableJpa guardado = capturarAsiento();
         assertEquals(ContabilizadorEventosErp.TIPO_BAJA_ACTIVO, guardado.getTipoEvento());
@@ -327,8 +351,8 @@ class ContabilizadorEventosErpTest {
                 OffsetDateTime.parse("2026-03-15T09:00:00Z"));
     }
 
-    private static ActivoDadoBajaEvent activoDadoBaja() {
-        return new ActivoDadoBajaEvent(1L, 5L, "ACT-0001", FECHA, new BigDecimal("300"),
+    private static ActivoDadoBajaEvent activoDadoBaja(String categoria) {
+        return new ActivoDadoBajaEvent(1L, 5L, "ACT-0001", categoria, FECHA, new BigDecimal("300"),
                 new BigDecimal("100"), new BigDecimal("200"),
                 OffsetDateTime.parse("2026-03-15T14:00:00Z"));
     }
@@ -363,6 +387,7 @@ class ContabilizadorEventosErpTest {
         cuentas.put("413505", cuenta("413505", "Ventas", "INGRESO", "ACREEDORA"));
         cuentas.put("519505", cuenta("519505", "Compras", "EGRESO", "DEUDORA"));
         cuentas.put("151405", cuenta("151405", "Equipo de oficina", "ACTIVO", "DEUDORA"));
+        cuentas.put("170505", cuenta("170505", "Software", "ACTIVO", "DEUDORA"));
         cuentas.put("531020", cuenta("531020", "Pérdida en retiro de activos", "EGRESO", "DEUDORA"));
         cuentas.put("159215", cuenta("159215", "Depreciación acumulada", "ACTIVO", "ACREEDORA"));
         cuentas.put("516015", cuenta("516015", "Gasto por depreciación", "EGRESO", "DEUDORA"));

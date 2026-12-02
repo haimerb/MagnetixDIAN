@@ -129,6 +129,7 @@ class ServicioActivosTest {
         assertEquals(1L, evento.empresaId());
         assertEquals(5L, evento.activoId());
         assertEquals("ACT-0001", evento.codigo());
+        assertEquals("Equipo de oficina", evento.categoria());
         assertEquals(FECHA, evento.fechaBaja());
         assertEquals(new BigDecimal("1000"), evento.valorAdquisicion());
         assertEquals(new BigDecimal("100"), evento.depreciacionAcumulada());
