@@ -21,6 +21,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -39,6 +40,11 @@ public class ServicioAsientos {
     private static final String CUENTA_CIERRE = "399999";
     private static final String CUENTA_RESULTADO = "320505";
     private static final BigDecimal CERO = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+    private static final Set<String> ESTADOS = Set.of("BORRADOR", "CONTABILIZADO", "APROBADO", "ANULADO");
+    private static final Map<String, Set<String>> TRANSICIONES = Map.of(
+            "BORRADOR", Set.of("CONTABILIZADO"),
+            "CONTABILIZADO", Set.of("APROBADO"),
+            "APROBADO", Set.of("CONTABILIZADO"));
 
     private final AsientoContableRepository asientoRepository;
     private final PeriodoContableRepository periodoRepository;
@@ -63,6 +69,7 @@ public class ServicioAsientos {
             throw new IllegalArgumentException("La fecha del asiento es obligatoria.");
         }
         String tipoEvento = normalizarTipo(solicitud.tipoEvento());
+        String estadoInicial = normalizarEstadoInicial(solicitud.estado());
         Optional<AsientoContableJpa> previo = buscarPorOrigen(empresaId, solicitud.origen(),
                 solicitud.origenId(), tipoEvento);
         if (previo.isPresent()) {
@@ -83,7 +90,7 @@ public class ServicioAsientos {
         MotorAsientos.Resultado resultado = MotorAsientos.validar(lineas);
         PeriodoContableJpa periodo = periodoAbierto(empresaId, solicitud.fecha());
         return guardar(empresaId, solicitud.fecha(), periodo, solicitud.descripcion(), tipoEvento,
-                solicitud.origen(), solicitud.origenId(), null, resultado);
+                solicitud.origen(), solicitud.origenId(), null, resultado, estadoInicial);
     }
 
     public AsientoContableDto reversar(Long empresaId, Long asientoId) {
@@ -92,6 +99,9 @@ public class ServicioAsientos {
                 .orElseThrow(() -> new IllegalArgumentException("Asiento no encontrado."));
         if ("ANULADO".equals(original.getEstado())) {
             throw new IllegalArgumentException("El asiento ya está anulado.");
+        }
+        if ("BORRADOR".equals(original.getEstado())) {
+            throw new IllegalArgumentException("Solo se pueden reversar asientos contabilizados o aprobados.");
         }
         Optional<AsientoContableJpa> previo = buscarPorOrigen(empresaId, "REVERSION", asientoId, "REVERSION");
         if (previo.isPresent()) {
@@ -102,10 +112,42 @@ public class ServicioAsientos {
                 "Reversión de asiento " + original.getNumero());
         AsientoContableDto reversa = guardar(empresaId, original.getFecha(), periodo,
                 "Reversión de " + original.getNumero(), "REVERSION", "REVERSION", asientoId,
-                original.getId(), invertido);
+                original.getId(), invertido, "CONTABILIZADO");
         original.setEstado("ANULADO");
         asientoRepository.save(original);
         return reversa;
+    }
+
+    public AsientoContableDto cambiarEstado(Long empresaId, Long asientoId, String nuevoEstado) {
+        String destino = normalizarEstado(nuevoEstado);
+        AsientoContableJpa asiento = asientoRepository.findById(asientoId)
+                .filter(entidad -> empresaId.equals(entidad.getEmpresaId()))
+                .orElseThrow(() -> new IllegalArgumentException("Asiento no encontrado."));
+        if (entityManager != null) {
+            AsientoContableJpa bloqueado = entityManager.find(
+                    AsientoContableJpa.class, asientoId, LockModeType.PESSIMISTIC_WRITE);
+            if (bloqueado != null) {
+                asiento = bloqueado;
+            }
+        }
+        String actual = asiento.getEstado();
+        if ("ANULADO".equals(actual)) {
+            throw new IllegalArgumentException("El asiento anulado no admite cambios de estado.");
+        }
+        if ("ANULADO".equals(destino)) {
+            throw new IllegalArgumentException("Use la reversión para anular un asiento.");
+        }
+        Set<String> permitidos = TRANSICIONES.getOrDefault(actual, Set.of());
+        if (!permitidos.contains(destino)) {
+            throw new IllegalArgumentException(
+                    "Transición de estado no permitida: " + actual + " -> " + destino + ".");
+        }
+        if ("BORRADOR".equals(actual) && "CONTABILIZADO".equals(destino)) {
+            periodoAbierto(empresaId, asiento.getFecha());
+        }
+        asiento.setEstado(destino);
+        asiento.setUpdatedAt(OffsetDateTime.now());
+        return ServicioContabilizacion.mapear(asientoRepository.save(asiento));
     }
 
     public AsientoContableDto cerrarPeriodo(Long empresaId, Long periodoId) {
@@ -125,6 +167,18 @@ public class ServicioAsientos {
         Map<String, CuentaContableJpa> cuentas = servicioPlanCuentas.asegurar(empresaId);
         List<AsientoContableJpa> asientos = asientoRepository
                 .findByEmpresaIdAndPeriodoIdOrderByNumeroAsc(empresaId, periodoId);
+        for (AsientoContableJpa asiento : asientos) {
+            if ("ANULADO".equals(asiento.getEstado())) {
+                continue;
+            }
+            if (!"CONTABILIZADO".equals(asiento.getEstado()) && !"APROBADO".equals(asiento.getEstado())) {
+                throw new IllegalArgumentException("El periodo tiene asientos pendientes o en borrador; no se puede cerrar.");
+            }
+            if (asiento.getTotalDebito() == null || asiento.getTotalCredito() == null
+                    || asiento.getTotalDebito().compareTo(asiento.getTotalCredito()) != 0) {
+                throw new IllegalArgumentException("El periodo tiene asientos descuadrados; no se puede cerrar.");
+            }
+        }
         Map<String, BigDecimal> saldos = new LinkedHashMap<>();
         for (AsientoContableJpa asiento : asientos) {
             if (!"CONTABILIZADO".equals(asiento.getEstado()) && !"APROBADO".equals(asiento.getEstado())) {
@@ -132,7 +186,7 @@ public class ServicioAsientos {
             }
             for (AsientoContableLineaJpa linea : asiento.getLineas()) {
                 String codigo = linea.getCuentaContable().getCodigo();
-                if (CUENTA_CIERRE.equals(codigo) || CUENTA_RESULTADO.equals(codigo)) {
+                if (CUENTA_CIERRE.equals(codigo)) {
                     continue;
                 }
                 CuentaContableJpa cuenta = cuentas.get(codigo);
@@ -182,17 +236,71 @@ public class ServicioAsientos {
         MotorAsientos.Resultado resultadoCierre = MotorAsientos.validar(lineasCierre);
         AsientoContableDto asientoCierre = guardar(empresaId, periodo.getFechaHasta(), periodo,
                 "Cierre del periodo " + periodo.getAnio() + "-" + periodo.getMes(), "CIERRE",
-                "CIERRE", periodoId, null, resultadoCierre);
+                "CIERRE", periodoId, null, resultadoCierre, "CONTABILIZADO");
         periodo.setEstado("CERRADO");
         periodo.setCerradoEn(OffsetDateTime.now());
         periodo.setUpdatedAt(OffsetDateTime.now());
         periodoRepository.save(periodo);
+        generarApertura(empresaId, periodo, cuentas, saldos, resultado);
         return asientoCierre;
+    }
+
+    private void generarApertura(Long empresaId, PeriodoContableJpa periodo,
+                                 Map<String, CuentaContableJpa> cuentas,
+                                 Map<String, BigDecimal> saldos, BigDecimal resultado) {
+        YearMonth siguiente = YearMonth.from(periodo.getFechaHasta()).plusMonths(1);
+        Optional<PeriodoContableJpa> siguientePeriodo = periodoRepository
+                .findByEmpresaIdAndAnioAndMes(empresaId, siguiente.getYear(), siguiente.getMonthValue());
+        if (siguientePeriodo.isEmpty() || !"ABIERTO".equals(siguientePeriodo.get().getEstado())) {
+            return;
+        }
+        PeriodoContableJpa destino = siguientePeriodo.get();
+        if (buscarPorOrigen(empresaId, "APERTURA", destino.getId(), "APERTURA").isPresent()) {
+            return;
+        }
+        Map<String, BigDecimal> saldosFinales = new LinkedHashMap<>(saldos);
+        saldosFinales.merge(CUENTA_RESULTADO, resultado, BigDecimal::add);
+        List<MotorAsientos.Linea> lineas = new ArrayList<>();
+        for (Map.Entry<String, BigDecimal> entrada : saldosFinales.entrySet()) {
+            String codigo = entrada.getKey();
+            if (CUENTA_CIERRE.equals(codigo)) {
+                continue;
+            }
+            CuentaContableJpa cuenta = cuentas.get(codigo);
+            if (cuenta == null) {
+                throw new IllegalArgumentException("Cuenta contable no configurada: " + codigo);
+            }
+            if ("INGRESO".equals(cuenta.getTipo()) || "EGRESO".equals(cuenta.getTipo())) {
+                continue;
+            }
+            BigDecimal saldo = entrada.getValue().setScale(2, RoundingMode.HALF_UP);
+            if (saldo.signum() == 0) {
+                continue;
+            }
+            String descripcion = "Apertura cuenta " + cuenta.getNombre();
+            if ("ACREEDORA".equals(cuenta.getNaturaleza())) {
+                lineas.add(saldo.signum() > 0
+                        ? MotorAsientos.linea(codigo, CERO, saldo, descripcion)
+                        : MotorAsientos.linea(codigo, saldo.abs(), CERO, descripcion));
+            } else {
+                lineas.add(saldo.signum() > 0
+                        ? MotorAsientos.linea(codigo, saldo, CERO, descripcion)
+                        : MotorAsientos.linea(codigo, CERO, saldo.abs(), descripcion));
+            }
+        }
+        if (lineas.isEmpty()) {
+            return;
+        }
+        MotorAsientos.Resultado resultadoApertura = MotorAsientos.validar(lineas);
+        guardar(empresaId, destino.getFechaDesde(), destino,
+                "Apertura del periodo " + destino.getAnio() + "-" + destino.getMes(), "APERTURA",
+                "APERTURA", destino.getId(), null, resultadoApertura, "CONTABILIZADO");
     }
 
     private AsientoContableDto guardar(Long empresaId, LocalDate fecha, PeriodoContableJpa periodo,
                                        String descripcion, String tipoEvento, String origen,
-                                       Long origenId, Long reversaDeId, MotorAsientos.Resultado resultado) {
+                                       Long origenId, Long reversaDeId, MotorAsientos.Resultado resultado,
+                                       String estado) {
         Map<String, CuentaContableJpa> cuentas = servicioPlanCuentas.asegurar(empresaId);
         AsientoContableJpa asiento = new AsientoContableJpa();
         asiento.setEmpresaId(empresaId);
@@ -200,7 +308,7 @@ public class ServicioAsientos {
         asiento.setFecha(fecha);
         asiento.setDescripcion(descripcion);
         asiento.setTipoEvento(tipoEvento);
-        asiento.setEstado("CONTABILIZADO");
+        asiento.setEstado(estado);
         asiento.setPeriodoId(periodo.getId());
         asiento.setOrigen(origen);
         asiento.setOrigenId(origenId);
@@ -278,5 +386,27 @@ public class ServicioAsientos {
             throw new IllegalArgumentException("Tipo de asiento no soportado: " + tipoEvento);
         }
         return tipo;
+    }
+
+    private static String normalizarEstadoInicial(String estado) {
+        if (estado == null || estado.isBlank()) {
+            return "CONTABILIZADO";
+        }
+        String normalizado = estado.trim().toUpperCase(Locale.ROOT);
+        if (!"BORRADOR".equals(normalizado) && !"CONTABILIZADO".equals(normalizado)) {
+            throw new IllegalArgumentException("Estado inicial de asiento no soportado: " + estado);
+        }
+        return normalizado;
+    }
+
+    private static String normalizarEstado(String estado) {
+        if (estado == null || estado.isBlank()) {
+            throw new IllegalArgumentException("El estado del asiento es obligatorio.");
+        }
+        String normalizado = estado.trim().toUpperCase(Locale.ROOT);
+        if (!ESTADOS.contains(normalizado)) {
+            throw new IllegalArgumentException("Estado de asiento no soportado: " + estado);
+        }
+        return normalizado;
     }
 }

@@ -2,6 +2,7 @@ package com.magnetixdian.application.erp;
 
 import com.magnetixdian.application.ServicioAsientos;
 import com.magnetixdian.application.ServicioAsientosPendientes;
+import com.magnetixdian.application.ServicioTerceros;
 import com.magnetixdian.domain.contabilidad.PlanCuentas;
 import com.magnetixdian.domain.erp.evento.CobroClienteEvent;
 import com.magnetixdian.domain.erp.evento.CompraRecibidaEvent;
@@ -49,15 +50,22 @@ public class ContabilizadorEventosErp {
 
     private final ServicioAsientos servicioAsientos;
     private final ServicioAsientosPendientes pendientes;
+    private final ServicioTerceros terceros;
 
     public ContabilizadorEventosErp(ServicioAsientos servicioAsientos) {
-        this(servicioAsientos, null);
+        this(servicioAsientos, null, null);
+    }
+
+    public ContabilizadorEventosErp(ServicioAsientos servicioAsientos, ServicioAsientosPendientes pendientes) {
+        this(servicioAsientos, pendientes, null);
     }
 
     @Autowired
-    public ContabilizadorEventosErp(ServicioAsientos servicioAsientos, ServicioAsientosPendientes pendientes) {
+    public ContabilizadorEventosErp(ServicioAsientos servicioAsientos, ServicioAsientosPendientes pendientes,
+                                    ServicioTerceros terceros) {
         this.servicioAsientos = servicioAsientos;
         this.pendientes = pendientes;
+        this.terceros = terceros;
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
@@ -80,10 +88,13 @@ public class ContabilizadorEventosErp {
         }
         String numero = texto(evento.numeroCompleto(), String.valueOf(evento.facturaId()));
         String tercero = texto(evento.terceroDocumento(), "Tercero " + evento.facturaId());
+        Long terceroId = evento.terceroId() != null
+                ? evento.terceroId()
+                : terceroId(evento.empresaId(), evento.terceroDocumento());
         LocalDate fecha = evento.fechaEmision() != null ? evento.fechaEmision() : LocalDate.now();
         List<SolicitudLineaAsientoDto> lineas = new ArrayList<>();
         lineas.add(new SolicitudLineaAsientoDto(PlanCuentas.CLIENTES,
-                "Factura " + numero + " - " + tercero, neto, CERO, null, evento.terceroId(), neto, "IVA"));
+                "Factura " + numero + " - " + tercero, neto, CERO, null, terceroId, neto, "IVA"));
         lineas.add(new SolicitudLineaAsientoDto(PlanCuentas.VENTAS,
                 "Venta factura " + numero, CERO, subtotal, null, null, subtotal, null));
         if (impuestos.signum() > 0) {
@@ -92,7 +103,7 @@ public class ContabilizadorEventosErp {
         }
         if (retenciones.signum() > 0) {
             lineas.add(new SolicitudLineaAsientoDto(PlanCuentas.RETENCIONES,
-                    "Retenciones factura " + numero, retenciones, CERO, null, evento.terceroId(), subtotal, "RETENCION"));
+                    "Retenciones factura " + numero, retenciones, CERO, null, terceroId, subtotal, "RETENCION"));
         }
         crearAsiento(evento.empresaId(), fecha, "Contabilización factura " + numero,
                 TIPO_VENTA, ORIGEN_FACTURA, evento.facturaId(), lineas);
@@ -118,6 +129,7 @@ public class ContabilizadorEventosErp {
         }
         String numero = texto(evento.numeroCompra(), String.valueOf(evento.compraId()));
         String proveedor = texto(evento.proveedorNombre(), "Proveedor " + evento.compraId());
+        Long terceroId = terceroId(evento.empresaId(), evento.proveedorId());
         LocalDate fecha = evento.fecha() != null ? evento.fecha() : LocalDate.now();
         List<SolicitudLineaAsientoDto> lineas = new ArrayList<>();
         lineas.add(new SolicitudLineaAsientoDto(PlanCuentas.COMPRAS,
@@ -127,7 +139,7 @@ public class ContabilizadorEventosErp {
                     "IVA descontable compra " + numero, impuestos, CERO, null, null, subtotal, "IVA"));
         }
         lineas.add(new SolicitudLineaAsientoDto(PlanCuentas.PROVEEDORES,
-                "Proveedor compra " + numero, CERO, neto, null, null, bruto, null));
+                "Proveedor compra " + numero, CERO, neto, null, terceroId, bruto, null));
         if (retenciones.signum() > 0) {
             lineas.add(new SolicitudLineaAsientoDto(PlanCuentas.RETENCION_FUENTE,
                     "Retención compra " + numero, CERO, retenciones, null, null, bruto, "RETENCION"));
@@ -147,10 +159,11 @@ public class ContabilizadorEventosErp {
             return;
         }
         String proveedor = texto(evento.proveedorNombre(), "Proveedor " + evento.proveedorId());
+        Long terceroId = terceroId(evento.empresaId(), evento.proveedorId());
         LocalDate fecha = evento.fecha() != null ? evento.fecha() : LocalDate.now();
         List<SolicitudLineaAsientoDto> lineas = List.of(
                 new SolicitudLineaAsientoDto(PlanCuentas.PROVEEDORES,
-                        "Pago proveedor " + proveedor, valor, CERO, null, null, valor, null),
+                        "Pago proveedor " + proveedor, valor, CERO, null, terceroId, valor, null),
                 new SolicitudLineaAsientoDto(PlanCuentas.CAJA,
                         "Pago proveedor " + proveedor, CERO, valor, null, null, valor, null));
         crearAsiento(evento.empresaId(), fecha, "Contabilización pago proveedor",
@@ -168,12 +181,13 @@ public class ContabilizadorEventosErp {
             return;
         }
         String cliente = texto(evento.clienteNombre(), "Cliente " + evento.clienteId());
+        Long terceroId = terceroId(evento.empresaId(), evento.clienteId());
         LocalDate fecha = evento.fecha() != null ? evento.fecha() : LocalDate.now();
         List<SolicitudLineaAsientoDto> lineas = List.of(
                 new SolicitudLineaAsientoDto(PlanCuentas.CAJA,
                         "Cobro cliente " + cliente, valor, CERO, null, null, valor, null),
                 new SolicitudLineaAsientoDto(PlanCuentas.CLIENTES,
-                        "Cobro cliente " + cliente, CERO, valor, null, null, valor, null));
+                        "Cobro cliente " + cliente, CERO, valor, null, terceroId, valor, null));
         crearAsiento(evento.empresaId(), fecha, "Contabilización cobro cliente",
                 TIPO_COBRO, ORIGEN_COBRO, evento.cobroId(), lineas);
     }
@@ -213,6 +227,13 @@ public class ContabilizadorEventosErp {
                 pendientes.registrar(empresaId, solicitud, ex.getMessage());
             }
         }
+    }
+
+    private Long terceroId(Long empresaId, String documento) {
+        if (terceros == null) {
+            return null;
+        }
+        return terceros.buscarIdPorDocumento(empresaId, documento).orElse(null);
     }
 
     private static boolean rechazado(String estado) {

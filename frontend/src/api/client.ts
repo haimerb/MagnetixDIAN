@@ -931,10 +931,24 @@ export type AsientoContable = {
   tipoEvento: string
   origen: string | null
   origenId: number | null
+  estado: string
   descripcion: string
   totalDebito: number
   totalCredito: number
   lineas: AsientoContableLinea[]
+}
+
+export type AsientoPendiente = {
+  id: number
+  origen: string
+  origenId: number
+  tipoEvento: string
+  fecha: string
+  estado: string
+  intentos: number
+  ultimoError: string | null
+  createdAt: string
+  updatedAt: string
 }
 
 export type ConciliacionLinea = {
@@ -1698,11 +1712,28 @@ export type Invitacion = {
 }
 
 export type CuentaPuc = {
+  id?: number
   codigo: string
   nombre: string
-  naturaleza: 'DEBITO' | 'CREDITO'
+  naturaleza: string
   tipo: string
+  nivel?: number
+  versionPuc?: string
+  aceptaAuxiliar?: boolean
   activa: boolean
+  cuentaPadreId?: number | null
+}
+
+export type SolicitudCuentaContable = {
+  codigo: string
+  nombre: string
+  tipo?: string
+  naturaleza?: string
+  nivel?: number
+  versionPuc?: string
+  aceptaAuxiliar?: boolean
+  activa?: boolean
+  cuentaPadreId?: number | null
 }
 
 export type PeriodoContable = {
@@ -2167,6 +2198,11 @@ export async function listarCuentasPuc(empresaId: number) {
   return data
 }
 
+export async function crearCuentaPuc(empresaId: number, solicitud: SolicitudCuentaContable) {
+  const { data } = await api.post<CuentaPuc>(`/empresas/${empresaId}/contabilidad/puc`, solicitud)
+  return data
+}
+
 export async function listarPeriodosContables(empresaId: number) {
   const { data } = await api.get<PeriodoContable[]>(`/empresas/${empresaId}/contabilidad/periodos`)
   return data
@@ -2184,6 +2220,60 @@ export async function cerrarPeriodoContable(empresaId: number, periodoId: number
   const { data } = await api.post<AsientoContable>(
     `/empresas/${empresaId}/contabilidad/periodos/${periodoId}/cerrar`,
   )
+  return data
+}
+
+export type SolicitudLineaAsiento = {
+  codigoCuenta: string
+  descripcion?: string
+  debito: number
+  credito: number
+  centroCostoId?: number | null
+  terceroId?: number | null
+  baseImponible?: number | null
+  impuestoCodigo?: string | null
+}
+
+export type SolicitudAsientoContable = {
+  fecha: string
+  descripcion: string
+  tipoEvento: string
+  lineas: SolicitudLineaAsiento[]
+  origen?: string | null
+  origenId?: number | null
+  estado?: 'BORRADOR' | 'CONTABILIZADO'
+}
+
+export async function crearAsientoContable(empresaId: number, solicitud: SolicitudAsientoContable) {
+  const { data } = await api.post<AsientoContable>(`/empresas/${empresaId}/contabilidad/asientos`, solicitud)
+  return data
+}
+
+export async function cambiarEstadoAsientoContable(empresaId: number, asientoId: number, estado: string) {
+  const { data } = await api.patch<AsientoContable>(
+    `/empresas/${empresaId}/contabilidad/asientos/${asientoId}/estado`,
+    { estado },
+  )
+  return data
+}
+
+export async function listarAsientosPendientes(empresaId: number, estado = 'PENDIENTE') {
+  const { data } = await api.get<AsientoPendiente[]>(
+    `/empresas/${empresaId}/contabilidad/asientos-pendientes`,
+    { params: { estado } },
+  )
+  return data
+}
+
+export async function reintentarAsientoPendiente(empresaId: number, pendienteId: number) {
+  const { data } = await api.post<AsientoPendiente>(
+    `/empresas/${empresaId}/contabilidad/asientos-pendientes/${pendienteId}/reintentar`,
+  )
+  return data
+}
+
+export async function reversarAsientoContable(empresaId: number, asientoId: number) {
+  const { data } = await api.post<AsientoContable>(`/empresas/${empresaId}/contabilidad/asientos/${asientoId}/reversar`)
   return data
 }
 

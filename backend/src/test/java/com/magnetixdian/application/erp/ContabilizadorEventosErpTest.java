@@ -3,6 +3,7 @@ package com.magnetixdian.application.erp;
 import com.magnetixdian.application.ServicioAsientos;
 import com.magnetixdian.application.ServicioAsientosPendientes;
 import com.magnetixdian.application.ServicioPlanCuentas;
+import com.magnetixdian.application.ServicioTerceros;
 import com.magnetixdian.domain.erp.evento.CobroClienteEvent;
 import com.magnetixdian.domain.erp.evento.CompraRecibidaEvent;
 import com.magnetixdian.domain.erp.evento.DepreciacionCalculadaEvent;
@@ -50,6 +51,8 @@ class ContabilizadorEventosErpTest {
     private ServicioPlanCuentas servicioPlanCuentas;
     @Mock
     private ServicioAsientosPendientes pendientes;
+    @Mock
+    private ServicioTerceros terceros;
 
     private ContabilizadorEventosErp contabilizador;
 
@@ -57,7 +60,7 @@ class ContabilizadorEventosErpTest {
     void setUp() {
         ServicioAsientos servicioAsientos =
                 new ServicioAsientos(asientoRepository, periodoRepository, servicioPlanCuentas);
-        contabilizador = new ContabilizadorEventosErp(servicioAsientos, pendientes);
+        contabilizador = new ContabilizadorEventosErp(servicioAsientos, pendientes, terceros);
     }
 
     @Test
@@ -160,6 +163,42 @@ class ContabilizadorEventosErpTest {
     }
 
     @Test
+    void resuelveTerceroPorDocumentoEnCompra() {
+        when(terceros.buscarIdPorDocumento(1L, "900654321")).thenReturn(Optional.of(55L));
+        prepararGuardado(ContabilizadorEventosErp.ORIGEN_COMPRA, 12L,
+                ContabilizadorEventosErp.TIPO_COMPRA);
+
+        contabilizador.contabilizarCompra(compra());
+
+        AsientoContableJpa guardado = capturarAsiento();
+        assertEquals(55L, guardado.getLineas().get(2).getTerceroId());
+    }
+
+    @Test
+    void resuelveTerceroPorDocumentoEnCobro() {
+        when(terceros.buscarIdPorDocumento(1L, "900123456")).thenReturn(Optional.of(77L));
+        prepararGuardado(ContabilizadorEventosErp.ORIGEN_COBRO, 44L,
+                ContabilizadorEventosErp.TIPO_COBRO);
+
+        contabilizador.contabilizarCobroCliente(cobro());
+
+        AsientoContableJpa guardado = capturarAsiento();
+        assertEquals(77L, guardado.getLineas().get(1).getTerceroId());
+    }
+
+    @Test
+    void resuelveTerceroPorDocumentoEnFacturaSinId() {
+        when(terceros.buscarIdPorDocumento(1L, "900123456")).thenReturn(Optional.of(78L));
+        prepararGuardado(ContabilizadorEventosErp.ORIGEN_FACTURA, 77L,
+                ContabilizadorEventosErp.TIPO_VENTA);
+
+        contabilizador.contabilizarFactura(facturaSinTerceroId("ACEPTADO"));
+
+        AsientoContableJpa guardado = capturarAsiento();
+        assertEquals(78L, guardado.getLineas().get(0).getTerceroId());
+    }
+
+    @Test
     void eventoDuplicadoNoCreaSegundoAsiento() {
         when(asientoRepository.findByEmpresaIdAndOrigenAndOrigenIdAndTipoEvento(
                 1L, ContabilizadorEventosErp.ORIGEN_PAGO, 31L,
@@ -208,6 +247,13 @@ class ContabilizadorEventosErpTest {
     private static FacturaEmitidaEvent factura(String estado) {
         return new FacturaEmitidaEvent(1L, 77L, "FE-0042", "01", "cufe-77", null, "track-77",
                 "https://qr", estado, FECHA, "900123456", 5L,
+                new BigDecimal("1000"), new BigDecimal("190"), new BigDecimal("50"),
+                new BigDecimal("1190"), new BigDecimal("1140"), null);
+    }
+
+    private static FacturaEmitidaEvent facturaSinTerceroId(String estado) {
+        return new FacturaEmitidaEvent(1L, 77L, "FE-0042", "01", "cufe-77", null, "track-77",
+                "https://qr", estado, FECHA, "900123456", null,
                 new BigDecimal("1000"), new BigDecimal("190"), new BigDecimal("50"),
                 new BigDecimal("1190"), new BigDecimal("1140"), null);
     }
