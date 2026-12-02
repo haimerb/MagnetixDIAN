@@ -5,6 +5,7 @@ import com.magnetixdian.application.ServicioAsientosPendientes;
 import com.magnetixdian.application.ServicioTerceros;
 import com.magnetixdian.domain.contabilidad.PlanCuentas;
 import com.magnetixdian.domain.erp.evento.ActivoAdquiridoEvent;
+import com.magnetixdian.domain.erp.evento.ActivoDadoBajaEvent;
 import com.magnetixdian.domain.erp.evento.CobroClienteEvent;
 import com.magnetixdian.domain.erp.evento.CompraRecibidaEvent;
 import com.magnetixdian.domain.erp.evento.DepreciacionCalculadaEvent;
@@ -45,6 +46,7 @@ public class ContabilizadorEventosErp {
     public static final String TIPO_COBRO = "COBRO";
     public static final String TIPO_DEPRECIACION = "DEPRECIACION";
     public static final String TIPO_ADQUISICION_ACTIVO = "ADQUISICION_ACTIVO";
+    public static final String TIPO_BAJA_ACTIVO = "BAJA_ACTIVO";
 
     private static final Set<String> ESTADOS_RECHAZADOS = Set.of(
             "RECHAZADO", "RECHAZADA", "ANULADO", "ANULADA");
@@ -215,6 +217,35 @@ public class ContabilizadorEventosErp {
                         "Proveedor adquisición activo " + codigo, CERO, valor, null, null, valor, null));
         crearAsiento(evento.empresaId(), fecha, "Contabilización adquisición activo " + codigo,
                 TIPO_ADQUISICION_ACTIVO, ORIGEN_ACTIVO, evento.activoId(), lineas);
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void contabilizarBajaActivo(ActivoDadoBajaEvent evento) {
+        if (evento == null || evento.empresaId() == null || evento.activoId() == null) {
+            return;
+        }
+        BigDecimal valorAdquisicion = escala(evento.valorAdquisicion());
+        BigDecimal depreciacionAcumulada = escala(evento.depreciacionAcumulada()).max(CERO);
+        BigDecimal valorLibros = escala(evento.valorLibros()).max(CERO);
+        if (valorAdquisicion.signum() <= 0) {
+            return;
+        }
+        String codigo = texto(evento.codigo(), String.valueOf(evento.activoId()));
+        LocalDate fecha = evento.fechaBaja() != null ? evento.fechaBaja() : LocalDate.now();
+        List<SolicitudLineaAsientoDto> lineas = new ArrayList<>();
+        if (depreciacionAcumulada.signum() > 0) {
+            lineas.add(new SolicitudLineaAsientoDto(PlanCuentas.DEPRECIACION_ACUMULADA,
+                    "Depreciación acumulada activo dado de baja " + codigo, depreciacionAcumulada, CERO, null, null, valorAdquisicion, null));
+        }
+        if (valorLibros.signum() > 0) {
+            lineas.add(new SolicitudLineaAsientoDto(PlanCuentas.PERDIDA_RETIRO_ACTIVOS,
+                    "Pérdida por baja activo " + codigo, valorLibros, CERO, null, null, valorAdquisicion, null));
+        }
+        lineas.add(new SolicitudLineaAsientoDto(PlanCuentas.EQUIPO_OFICINA,
+                "Baja activo " + codigo, CERO, valorAdquisicion, null, null, valorAdquisicion, null));
+        crearAsiento(evento.empresaId(), fecha, "Contabilización baja activo " + codigo,
+                TIPO_BAJA_ACTIVO, ORIGEN_ACTIVO, evento.activoId(), lineas);
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)

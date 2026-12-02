@@ -1,6 +1,7 @@
 package com.magnetixdian.application.erp;
 
 import com.magnetixdian.domain.erp.evento.ActivoAdquiridoEvent;
+import com.magnetixdian.domain.erp.evento.ActivoDadoBajaEvent;
 import com.magnetixdian.domain.erp.evento.DepreciacionCalculadaEvent;
 import com.magnetixdian.infrastructure.integracion.erp.persistence.ErpActivoJpa;
 import com.magnetixdian.infrastructure.integracion.erp.persistence.ErpActivoRepository;
@@ -8,6 +9,7 @@ import com.magnetixdian.infrastructure.integracion.erp.persistence.ErpDepreciaci
 import com.magnetixdian.infrastructure.integracion.erp.persistence.ErpDepreciacionRepository;
 import com.magnetixdian.interfaces.dto.erp.ActivoDto;
 import com.magnetixdian.interfaces.dto.erp.ActivoRequestDto;
+import com.magnetixdian.interfaces.dto.erp.BajaActivoRequestDto;
 import com.magnetixdian.interfaces.dto.erp.DepreciacionDto;
 import com.magnetixdian.interfaces.dto.erp.DepreciacionRequestDto;
 import org.junit.jupiter.api.BeforeEach;
@@ -110,6 +112,32 @@ class ServicioActivosTest {
                         "Equipo de oficina", FECHA, new BigDecimal("1000"), new BigDecimal("100"), 12, null)));
 
         assertEquals("Ya existe un activo con el código ACT-0001 para la empresa", error.getMessage());
+    }
+
+    @Test
+    void darBajaPublicaEventoYRechazaBajaDuplicada() {
+        ErpActivoJpa activo = activo();
+        ReflectionTestUtils.setField(activo, "id", 5L);
+        when(activos.findByIdAndEmpresaId(5L, 1L)).thenReturn(Optional.of(activo));
+        when(activos.save(activo)).thenReturn(activo);
+
+        ActivoDto dto = servicio.darBaja(1L, 5L, new BajaActivoRequestDto(FECHA, "Obsolescencia"));
+
+        ArgumentCaptor<ActivoDadoBajaEvent> captor = ArgumentCaptor.forClass(ActivoDadoBajaEvent.class);
+        verify(publicador).publicar(captor.capture());
+        ActivoDadoBajaEvent evento = captor.getValue();
+        assertEquals(1L, evento.empresaId());
+        assertEquals(5L, evento.activoId());
+        assertEquals("ACT-0001", evento.codigo());
+        assertEquals(FECHA, evento.fechaBaja());
+        assertEquals(new BigDecimal("1000"), evento.valorAdquisicion());
+        assertEquals(new BigDecimal("100"), evento.depreciacionAcumulada());
+        assertEquals(new BigDecimal("900"), evento.valorLibros());
+        assertEquals("BAJA", dto.estado());
+
+        assertEquals("El activo ya está dado de baja", assertThrows(IllegalArgumentException.class,
+                () -> servicio.darBaja(1L, 5L, new BajaActivoRequestDto(FECHA, null))).getMessage());
+        verify(publicador).publicar(any());
     }
 
     @Test

@@ -17,6 +17,7 @@ public final class PlanCuentas {
     public static final String RETENCION_FUENTE = "236505";
     public static final String CAJA = "110505";
     public static final String AJUSTES = "399999";
+    public static final String PERDIDA_RETIRO_ACTIVOS = "531020";
     public static final String EQUIPO_OFICINA = "151405";
     public static final String DEPRECIACION_ACUMULADA = "159215";
     public static final String GASTO_DEPRECIACION = "516015";
@@ -36,6 +37,7 @@ public final class PlanCuentas {
         NOMBRES.put(RETENCION_FUENTE, "Retención en la fuente");
         NOMBRES.put(CAJA, "Caja");
         NOMBRES.put(AJUSTES, "Ajustes");
+        NOMBRES.put(PERDIDA_RETIRO_ACTIVOS, "Pérdida en retiro de activos");
         NOMBRES.put(EQUIPO_OFICINA, "Equipo de oficina");
         NOMBRES.put(DEPRECIACION_ACUMULADA, "Depreciación acumulada");
         NOMBRES.put(GASTO_DEPRECIACION, "Gasto por depreciación");

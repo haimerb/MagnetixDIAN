@@ -1,6 +1,7 @@
 package com.magnetixdian.application.erp;
 
 import com.magnetixdian.domain.erp.evento.ActivoAdquiridoEvent;
+import com.magnetixdian.domain.erp.evento.ActivoDadoBajaEvent;
 import com.magnetixdian.domain.erp.evento.DepreciacionCalculadaEvent;
 import com.magnetixdian.domain.erp.modelo.EstadoErp;
 import com.magnetixdian.infrastructure.integracion.erp.persistence.ErpActivoJpa;
@@ -112,10 +113,15 @@ public class ServicioActivos {
     public ActivoDto darBaja(Long empresaId, Long activoId, BajaActivoRequestDto r) {
         ErpActivoJpa activo = activos.findByIdAndEmpresaId(activoId, empresaId)
                 .orElseThrow(() -> new IllegalArgumentException("Activo no encontrado"));
+        if (EstadoErp.BAJA.name().equals(activo.getEstado())) throw new IllegalArgumentException("El activo ya está dado de baja");
         activo.setEstado(EstadoErp.BAJA.name());
         activo.setFechaBaja(r == null || r.fechaBaja() == null ? LocalDate.now() : r.fechaBaja());
         if (r != null && r.motivo() != null && !r.motivo().isBlank()) activo.setObservaciones(r.motivo());
-        return toDto(activos.save(activo));
+        ErpActivoJpa guardado = activos.save(activo);
+        publicador.publicar(new ActivoDadoBajaEvent(empresaId, guardado.getId(), guardado.getCodigo(),
+                guardado.getFechaBaja(), guardado.getValorAdquisicion(), guardado.getDepreciacionAcumulada(),
+                guardado.getValorLibros(), OffsetDateTime.now()));
+        return toDto(guardado);
     }
 
     @Transactional(readOnly = true)
