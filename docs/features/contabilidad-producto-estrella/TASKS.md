@@ -76,17 +76,27 @@
 - [x] T09.1 Generate acquisition entries.
 - [x] T09.2 Generate disposal entries.
 - [x] T09.3 Add category-to-PUC mapping.
-- [ ] T09.4 Add partial/scheduled depreciation.
-- Status: in progress
-- Evidence: alta de activo publica `ActivoAdquiridoEvent` (débito `151405` / crédito `220505`, tipo `ADQUISICION_ACTIVO`); baja publica `ActivoDadoBajaEvent` (débito `159215` + `531020`, crédito `151405`, tipo `BAJA_ACTIVO`); cubierto por `ServicioActivosTest` y `ContabilizadorEventosErpTest`.
+- [x] T09.4 Add partial/scheduled depreciation.
+- Status: done
+- Evidence: alta de activo publica `ActivoAdquiridoEvent` (débito `151405` / crédito `220505`, tipo `ADQUISICION_ACTIVO`); baja publica `ActivoDadoBajaEvent` (débito `159215` + `531020`, crédito `151405`, tipo `BAJA_ACTIVO`); depreciación mensual programada con `@Scheduled(cron = "${magnetixdian.cron.depreciacion:0 0 3 1 * *}")` en `ServicioActivos.ejecutarDepreciacionMensual()`, pro-rata diaria para adquisiciones a mitad de mes, débito `516015` / crédito `159215`, evento `DEPRECIACION_CALCULADA`; método sobrecargado `procesarDepreciacionEmpresa(Long empresaId, String periodoStr, LocalDate fechaCalculo)` para testabilidad; cubierto por `ServicioActivosTest` (12 tests) y `ContabilizadorEventosErpTest`.
 - Dependencies: T06, T07
 
 ## T10 - Tax accounting correctness
-- [ ] T10.1 Fix tax SQL filters and counts.
-- [ ] T10.2 Generate tax causation entries.
+- [x] T10.1 Fix tax SQL filters and counts.
+- [x] T10.2 Generate tax causation entries.
 - [ ] T10.3 Add declaration artifacts.
-- Status: pending
+- Status: in progress
 - Dependencies: T07, T08
+- Evidence: query in `ImpuestoPagoRepository.sumarPorEmpresaImpuestoPeriodo` ahora exige `c.empresa_id = :empresaId` (sin filtrar por `p.empresa_id` a medias) y filtra por `p.fecha` (fecha de pago) dentro del periodo solicitado, en lugar de `c.fecha` (fecha de causación). Backend 628 tests verdes.
+  - Creado `ImpuestoCausadoEvent` en `domain/erp/evento/` con campos: empresaId, causacionId, impuestoCodigo, conceptoCodigo, origen, origenId, terceroId, periodo, fecha, base, tarifa, valor, causedAt.
+  - `ServicioCausacionImpuestos.causar()` publica evento tras guardar `ImpuestoCausacionJpa`.
+  - Listener `ContabilizadorImpuestos` ( `@TransactionalEventListener(phase = AFTER_COMMIT)` ) genera asientos por código:
+    - 01 IVA: FACTURA/NOTA_DEBITO → débito 130505 CLIENTES / crédito 240805 IVA_GENERADO; COMPRA/NOTA_CREDITO_PROVEEDOR → débito 135515 IVA_DESCONTABLE / crédito 220505 PROVEEDORES.
+    - 05 RETENCION_FUENTE: crédito 236505 RETENCION_FUENTE; débito CLIENTES (venta) o PROVEEDORES (compra) o CAJA.
+    - 06 RETENCION_IVA: crédito 135520 RETENCIONES; débito CLIENTES/PROVEEDORES/CAJA.
+    - 07 RETENCION_ICA: crédito 135520 RETENCIONES; débito CLIENTES/PROVEEDORES/CAJA.
+  - Fallback: registra en `AsientoPendienteJpa` si falla `servicioAsientos.crear`.
+  - Tests: 8 tests en `ContabilizadorImpuestosTest` cubren los 4 códigos, valor cero, impuesto no soportado y fallback pendiente. Backend 636 tests verdes.
 
 ## T11 - Exogena reliability
 - [ ] T11.1 Validate account-concept mappings.

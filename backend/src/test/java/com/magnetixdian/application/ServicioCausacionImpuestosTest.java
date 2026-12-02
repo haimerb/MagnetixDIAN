@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -36,13 +37,15 @@ class ServicioCausacionImpuestosTest {
     private ServicioTarifasImpuesto servicioTarifas;
     @Mock
     private ServicioResponsabilidadesFiscales servicioResponsabilidades;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     private ServicioCausacionImpuestos servicio;
 
     @BeforeEach
     void setUp() {
         servicio = new ServicioCausacionImpuestos(
-                causacionRepository, pagoRepository, servicioTarifas, servicioResponsabilidades);
+                causacionRepository, pagoRepository, servicioTarifas, servicioResponsabilidades, eventPublisher);
     }
 
     @Test
