@@ -1087,6 +1087,12 @@ export type DeclaracionImpuesto = {
   saldo: number
 }
 
+export type DeclaracionPdf = {
+  declaracionId: number
+  contentType: string
+  content: string
+}
+
 export type CalendarioTributario = {
   id: number
   impuestoCodigo: string
@@ -1423,6 +1429,14 @@ export async function listarDeclaracionesImpuesto(empresaId: number, anio?: numb
   const sufijo = anio != null ? `?anio=${anio}` : ''
   const { data } = await api.get<DeclaracionImpuesto[]>(
     `/empresas/${empresaId}/impuestos/declaraciones${sufijo}`,
+  )
+  return data
+}
+
+export async function descargarPdfDeclaracion(empresaId: number, declaracionId: number) {
+  const { data } = await api.get<Blob>(
+    `/empresas/${empresaId}/impuestos/declaraciones/${declaracionId}/pdf`,
+    { responseType: 'blob' }
   )
   return data
 }
