@@ -1,5 +1,6 @@
 package com.magnetixdian.application.erp;
 
+import com.magnetixdian.domain.erp.evento.ActivoAdquiridoEvent;
 import com.magnetixdian.domain.erp.evento.DepreciacionCalculadaEvent;
 import com.magnetixdian.domain.erp.modelo.EstadoErp;
 import com.magnetixdian.infrastructure.integracion.erp.persistence.ErpActivoJpa;
@@ -60,7 +61,11 @@ public class ServicioActivos {
         e.setEstado(EstadoErp.ACTIVO.name());
         e.setObservaciones(r.observaciones());
         try {
-            return toDto(activos.save(e));
+            ErpActivoJpa guardado = activos.save(e);
+            publicador.publicar(new ActivoAdquiridoEvent(empresaId, guardado.getId(), guardado.getCodigo(),
+                    guardado.getNombre(), guardado.getCategoria(), guardado.getFechaAlta(),
+                    guardado.getValorAdquisicion(), OffsetDateTime.now()));
+            return toDto(guardado);
         } catch (DataIntegrityViolationException ex) {
             String causa = ex.getMostSpecificCause().getMessage();
             if (causa != null && causa.contains("uq_erp_activo_empresa_codigo")) throw new IllegalArgumentException(mensajeCodigoDuplicado);

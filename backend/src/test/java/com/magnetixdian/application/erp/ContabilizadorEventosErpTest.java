@@ -4,6 +4,7 @@ import com.magnetixdian.application.ServicioAsientos;
 import com.magnetixdian.application.ServicioAsientosPendientes;
 import com.magnetixdian.application.ServicioPlanCuentas;
 import com.magnetixdian.application.ServicioTerceros;
+import com.magnetixdian.domain.erp.evento.ActivoAdquiridoEvent;
 import com.magnetixdian.domain.erp.evento.CobroClienteEvent;
 import com.magnetixdian.domain.erp.evento.CompraRecibidaEvent;
 import com.magnetixdian.domain.erp.evento.DepreciacionCalculadaEvent;
@@ -144,6 +145,26 @@ class ContabilizadorEventosErpTest {
     }
 
     @Test
+    void contabilizaAdquisicionActivo() {
+        prepararGuardado(ContabilizadorEventosErp.ORIGEN_ACTIVO, 3L,
+                ContabilizadorEventosErp.TIPO_ADQUISICION_ACTIVO);
+
+        contabilizador.contabilizarAdquisicionActivo(activoAdquirido());
+
+        AsientoContableJpa guardado = capturarAsiento();
+        assertEquals(ContabilizadorEventosErp.TIPO_ADQUISICION_ACTIVO, guardado.getTipoEvento());
+        assertEquals(ContabilizadorEventosErp.ORIGEN_ACTIVO, guardado.getOrigen());
+        assertEquals(3L, guardado.getOrigenId());
+        assertEquals(new BigDecimal("1000.00"), guardado.getTotalDebito());
+        assertEquals(new BigDecimal("1000.00"), guardado.getTotalCredito());
+        assertEquals(2, guardado.getLineas().size());
+        assertEquals("151405", guardado.getLineas().get(0).getCuentaContable().getCodigo());
+        assertEquals(new BigDecimal("1000.00"), guardado.getLineas().get(0).getDebito());
+        assertEquals("220505", guardado.getLineas().get(1).getCuentaContable().getCodigo());
+        assertEquals(new BigDecimal("1000.00"), guardado.getLineas().get(1).getCredito());
+    }
+
+    @Test
     void contabilizaDepreciacionCalculada() {
         prepararGuardado(ContabilizadorEventosErp.ORIGEN_DEPRECIACION, 88L,
                 ContabilizadorEventosErp.TIPO_DEPRECIACION);
@@ -277,6 +298,12 @@ class ContabilizadorEventosErpTest {
                 OffsetDateTime.parse("2026-03-15T12:00:00Z"));
     }
 
+    private static ActivoAdquiridoEvent activoAdquirido() {
+        return new ActivoAdquiridoEvent(1L, 3L, "ACT-0001", "Computador", "Equipo de oficina",
+                FECHA, new BigDecimal("1000"),
+                OffsetDateTime.parse("2026-03-15T09:00:00Z"));
+    }
+
     private static DepreciacionCalculadaEvent depreciacion() {
         return new DepreciacionCalculadaEvent(1L, 5L, 88L, "ACT-0005", "2026-03", FECHA,
                 new BigDecimal("250"), new BigDecimal("750"), new BigDecimal("4250"),
@@ -306,6 +333,7 @@ class ContabilizadorEventosErpTest {
         cuentas.put("240805", cuenta("240805", "IVA generado", "PASIVO", "ACREEDORA"));
         cuentas.put("413505", cuenta("413505", "Ventas", "INGRESO", "ACREEDORA"));
         cuentas.put("519505", cuenta("519505", "Compras", "EGRESO", "DEUDORA"));
+        cuentas.put("151405", cuenta("151405", "Equipo de oficina", "ACTIVO", "DEUDORA"));
         cuentas.put("159215", cuenta("159215", "Depreciación acumulada", "ACTIVO", "ACREEDORA"));
         cuentas.put("516015", cuenta("516015", "Gasto por depreciación", "EGRESO", "DEUDORA"));
         return cuentas;

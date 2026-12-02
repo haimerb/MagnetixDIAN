@@ -1,5 +1,6 @@
 package com.magnetixdian.application.erp;
 
+import com.magnetixdian.domain.erp.evento.ActivoAdquiridoEvent;
 import com.magnetixdian.domain.erp.evento.DepreciacionCalculadaEvent;
 import com.magnetixdian.infrastructure.integracion.erp.persistence.ErpActivoJpa;
 import com.magnetixdian.infrastructure.integracion.erp.persistence.ErpActivoRepository;
@@ -62,6 +63,29 @@ class ServicioActivosTest {
         assertEquals("ACTIVO", dto.estado());
         assertEquals(new BigDecimal("1000.00"), dto.valorLibros());
         assertEquals(new BigDecimal("0.00"), dto.depreciacionAcumulada());
+    }
+
+    @Test
+    void darAltaPublicaEventoDeAdquisicion() {
+        when(activos.save(any(ErpActivoJpa.class))).thenAnswer(invocation -> {
+            ErpActivoJpa activo = invocation.getArgument(0);
+            ReflectionTestUtils.setField(activo, "id", 3L);
+            return activo;
+        });
+
+        servicio.darAlta(1L, new ActivoRequestDto("ACT-0001", "Computador",
+                "Equipo de oficina", FECHA, new BigDecimal("1000"), new BigDecimal("100"), 12, null));
+
+        ArgumentCaptor<ActivoAdquiridoEvent> captor = ArgumentCaptor.forClass(ActivoAdquiridoEvent.class);
+        verify(publicador).publicar(captor.capture());
+        ActivoAdquiridoEvent evento = captor.getValue();
+        assertEquals(1L, evento.empresaId());
+        assertEquals(3L, evento.activoId());
+        assertEquals("ACT-0001", evento.codigo());
+        assertEquals("Computador", evento.nombre());
+        assertEquals("Equipo de oficina", evento.categoria());
+        assertEquals(FECHA, evento.fechaAlta());
+        assertEquals(new BigDecimal("1000.00"), evento.valorAdquisicion());
     }
 
     @Test

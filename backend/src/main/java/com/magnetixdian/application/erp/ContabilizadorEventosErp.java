@@ -4,6 +4,7 @@ import com.magnetixdian.application.ServicioAsientos;
 import com.magnetixdian.application.ServicioAsientosPendientes;
 import com.magnetixdian.application.ServicioTerceros;
 import com.magnetixdian.domain.contabilidad.PlanCuentas;
+import com.magnetixdian.domain.erp.evento.ActivoAdquiridoEvent;
 import com.magnetixdian.domain.erp.evento.CobroClienteEvent;
 import com.magnetixdian.domain.erp.evento.CompraRecibidaEvent;
 import com.magnetixdian.domain.erp.evento.DepreciacionCalculadaEvent;
@@ -36,12 +37,14 @@ public class ContabilizadorEventosErp {
     public static final String ORIGEN_PAGO = "PAGO";
     public static final String ORIGEN_COBRO = "COBRO";
     public static final String ORIGEN_DEPRECIACION = "DEPRECIACION";
+    public static final String ORIGEN_ACTIVO = "ACTIVO";
 
     public static final String TIPO_VENTA = "VENTA";
     public static final String TIPO_COMPRA = "COMPRA";
     public static final String TIPO_PAGO = "PAGO";
     public static final String TIPO_COBRO = "COBRO";
     public static final String TIPO_DEPRECIACION = "DEPRECIACION";
+    public static final String TIPO_ADQUISICION_ACTIVO = "ADQUISICION_ACTIVO";
 
     private static final Set<String> ESTADOS_RECHAZADOS = Set.of(
             "RECHAZADO", "RECHAZADA", "ANULADO", "ANULADA");
@@ -190,6 +193,28 @@ public class ContabilizadorEventosErp {
                         "Cobro cliente " + cliente, CERO, valor, null, terceroId, valor, null));
         crearAsiento(evento.empresaId(), fecha, "Contabilización cobro cliente",
                 TIPO_COBRO, ORIGEN_COBRO, evento.cobroId(), lineas);
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void contabilizarAdquisicionActivo(ActivoAdquiridoEvent evento) {
+        if (evento == null || evento.empresaId() == null || evento.activoId() == null) {
+            return;
+        }
+        BigDecimal valor = escala(evento.valorAdquisicion());
+        if (valor.signum() <= 0) {
+            return;
+        }
+        String codigo = texto(evento.codigo(), String.valueOf(evento.activoId()));
+        String nombre = texto(evento.nombre(), "Activo " + codigo);
+        LocalDate fecha = evento.fechaAlta() != null ? evento.fechaAlta() : LocalDate.now();
+        List<SolicitudLineaAsientoDto> lineas = List.of(
+                new SolicitudLineaAsientoDto(PlanCuentas.EQUIPO_OFICINA,
+                        "Adquisición activo " + codigo + " - " + nombre, valor, CERO, null, null, valor, null),
+                new SolicitudLineaAsientoDto(PlanCuentas.PROVEEDORES,
+                        "Proveedor adquisición activo " + codigo, CERO, valor, null, null, valor, null));
+        crearAsiento(evento.empresaId(), fecha, "Contabilización adquisición activo " + codigo,
+                TIPO_ADQUISICION_ACTIVO, ORIGEN_ACTIVO, evento.activoId(), lineas);
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
