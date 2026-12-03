@@ -1,0 +1,132 @@
+import { ThemeProvider } from '@mui/material/styles'
+import { render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  listarAsientosContables,
+  listarCuentasPuc,
+  listarPeriodosContables,
+  listarTarifasImpuesto,
+} from '../api/client'
+import { useEmpresaActiva } from '../features/auth/useEmpresaActiva'
+import theme from '../theme/theme'
+import DashboardPage from './DashboardPage'
+
+vi.mock('../api/client', () => ({
+  listarAsientosContables: vi.fn(),
+  listarCuentasPuc: vi.fn(),
+  listarPeriodosContables: vi.fn(),
+  listarTarifasImpuesto: vi.fn(),
+}))
+
+vi.mock('../features/auth/useEmpresaActiva', () => ({
+  useEmpresaActiva: vi.fn(),
+}))
+
+const periodoAbierto = {
+  id: 1,
+  empresaId: 1,
+  nombre: '2026-01',
+  fechaInicio: '2026-01-01',
+  fechaFin: '2026-01-31',
+  estado: 'ABIERTO',
+}
+
+const periodoCerrado = {
+  ...periodoAbierto,
+  id: 2,
+  nombre: '2025-12',
+  estado: 'CERRADO',
+}
+
+function renderDashboard() {
+  return render(
+    <ThemeProvider theme={theme}>
+      <MemoryRouter>
+        <DashboardPage />
+      </MemoryRouter>
+    </ThemeProvider>,
+  )
+}
+
+describe('DashboardPage', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(useEmpresaActiva).mockReturnValue({ empresaId: 1, cargando: false })
+    vi.mocked(listarAsientosContables).mockResolvedValue([{ id: 1 } as never])
+    vi.mocked(listarPeriodosContables).mockResolvedValue([
+      periodoAbierto as never,
+      periodoCerrado as never,
+    ])
+    vi.mocked(listarCuentasPuc).mockResolvedValue([{ id: 1 }, { id: 2 }, { id: 3 }] as never)
+    vi.mocked(listarTarifasImpuesto).mockResolvedValue([{ id: 1 }, { id: 2 }] as never)
+  })
+
+  it('muestra KPIs reales y el progreso de onboarding', async () => {
+    renderDashboard()
+
+    expect(await screen.findByText('4 de 4 completados')).toBeTruthy()
+    expect(screen.getByText('Asientos contables')).toBeTruthy()
+    expect(screen.getByText('Plan de Cuentas')).toBeTruthy()
+    expect(screen.getByText('Tarifas de impuestos')).toBeTruthy()
+    expect(screen.getByText('1 cerrado')).toBeTruthy()
+    expect(screen.getByText('Onboarding completo. La empresa está lista para operar su contabilidad.')).toBeTruthy()
+    expect(listarTarifasImpuesto).toHaveBeenCalledWith(1, new Date().getFullYear())
+  })
+
+  it('navega a cada paso del onboarding', async () => {
+    renderDashboard()
+    await screen.findByText('4 de 4 completados')
+
+    const enlaces = screen.getAllByRole('link').map((enlace) => enlace.getAttribute('href'))
+    expect(enlaces).toEqual(
+      expect.arrayContaining([
+        '/app/contabilidad?tab=puc',
+        '/app/contabilidad?tab=periodos',
+        '/app/contabilidad?tab=asientos',
+        '/app/contabilidad?tab=impuestos',
+      ]),
+    )
+  })
+
+  it('muestra pendientes cuando faltan datos', async () => {
+    vi.mocked(listarAsientosContables).mockResolvedValue([] as never)
+    vi.mocked(listarTarifasImpuesto).mockResolvedValue([] as never)
+    renderDashboard()
+
+    expect(await screen.findByText('2 de 4 completados')).toBeTruthy()
+    expect(screen.getByText('Registrar asiento')).toBeTruthy()
+    expect(screen.getByText('Configurar impuestos')).toBeTruthy()
+  })
+
+  it('muestra el error cuando falla la carga de indicadores', async () => {
+    vi.mocked(listarCuentasPuc).mockRejectedValue(new Error('fallo'))
+    renderDashboard()
+
+    expect(
+      await screen.findByText('No se pudieron cargar los indicadores contables.'),
+    ).toBeTruthy()
+  })
+
+  it('muestra estado de carga mientras consulta los indicadores', () => {
+    vi.mocked(listarAsientosContables).mockReturnValue(new Promise(() => {}))
+    vi.mocked(listarPeriodosContables).mockReturnValue(new Promise(() => {}))
+    vi.mocked(listarCuentasPuc).mockReturnValue(new Promise(() => {}))
+    vi.mocked(listarTarifasImpuesto).mockReturnValue(new Promise(() => {}))
+    renderDashboard()
+
+    expect(screen.getByText('Cargando primeros pasos…')).toBeTruthy()
+  })
+
+  it('muestra un aviso cuando no hay empresa activa', async () => {
+    vi.mocked(useEmpresaActiva).mockReturnValue({ empresaId: null, cargando: false })
+    renderDashboard()
+
+    expect(
+      screen.getByText(
+        'No tiene una empresa asignada. Contacte al administrador para vincular su cuenta a una empresa.',
+      ),
+    ).toBeTruthy()
+    expect(screen.queryByText('Primeros pasos')).toBeNull()
+  })
+})
