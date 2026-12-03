@@ -6,8 +6,11 @@ import com.magnetixdian.infrastructure.persistence.AsientoContableRepository;
 import com.magnetixdian.infrastructure.persistence.CuentaContableJpa;
 import com.magnetixdian.interfaces.dto.AsientoContableDto;
 import com.magnetixdian.interfaces.dto.BalanceComprobacionDto;
+import com.magnetixdian.interfaces.dto.EstadoFinancieroComparativoDto;
 import com.magnetixdian.interfaces.dto.EstadoFinancieroDto;
+import com.magnetixdian.interfaces.dto.EstadoFinancieroNiifDto;
 import com.magnetixdian.interfaces.dto.FlujoEfectivoDto;
+import com.magnetixdian.interfaces.dto.GrupoEstadoComparativoDto;
 import com.magnetixdian.interfaces.dto.MovimientoContableDto;
 import com.magnetixdian.interfaces.dto.PaginaDto;
 import com.magnetixdian.interfaces.dto.SaldoCuentaDto;
@@ -24,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -115,6 +119,60 @@ class ServicioReportesContablesTest {
         assertEquals(new BigDecimal("1000.00"), resultado.grupos().get(0).total());
         assertEquals(new BigDecimal("200.00"), resultado.grupos().get(1).total());
         assertEquals(new BigDecimal("800.00"), resultado.total());
+    }
+
+    @Test
+    void balanceGeneralNiifClasificaCorrienteYNoCorrienteYCuadraEcuacion() {
+        when(asientoRepository.findByEmpresaIdOrderByFechaDescIdDesc(1L))
+                .thenReturn(List.of(asiento2(), asiento1(), asiento0()));
+        when(servicioPlanCuentas.asegurar(1L)).thenReturn(cuentas());
+
+        EstadoFinancieroNiifDto resultado = servicio.balanceGeneralNiif(1L, LocalDate.of(2026, 3, 31));
+
+        assertEquals(new BigDecimal("1490.00"), resultado.totalActivo());
+        assertEquals(new BigDecimal("1490.00"), resultado.totalActivoCorriente());
+        assertEquals(new BigDecimal("0.00"), resultado.totalActivoNoCorriente());
+        assertEquals(new BigDecimal("190.00"), resultado.totalPasivo());
+        assertEquals(new BigDecimal("190.00"), resultado.totalPasivoCorriente());
+        assertEquals(new BigDecimal("500.00"), resultado.totalPatrimonio());
+        assertEquals(new BigDecimal("800.00"), resultado.resultadoEjercicio());
+        assertEquals(new BigDecimal("1490.00"), resultado.totalPasivoPatrimonio()
+                .add(resultado.resultadoEjercicio()));
+        assertTrue(resultado.ecuacionCuadra());
+        assertEquals(5, resultado.grupos().size());
+    }
+
+    @Test
+    void balanceGeneralComparativoDevuelvePeriodoActualYAnterior() {
+        when(asientoRepository.findByEmpresaIdOrderByFechaDescIdDesc(1L))
+                .thenReturn(List.of(asiento2(), asiento1(), asiento0()));
+        when(servicioPlanCuentas.asegurar(1L)).thenReturn(cuentas());
+
+        EstadoFinancieroComparativoDto resultado = servicio.balanceGeneralComparativo(1L,
+                null, LocalDate.of(2026, 3, 31), null, LocalDate.of(2025, 3, 31));
+
+        assertEquals(new BigDecimal("1490.00"), resultado.totalActual());
+        assertEquals(new BigDecimal("0.00"), resultado.totalComparativo());
+        GrupoEstadoComparativoDto activos = resultado.grupos().stream()
+                .filter(grupo -> "Activos".equals(grupo.nombre()))
+                .findFirst().orElseThrow();
+        assertEquals(new BigDecimal("1490.00"), activos.totalActual());
+        assertEquals(new BigDecimal("0.00"), activos.totalComparativo());
+    }
+
+    @Test
+    void estadoResultadosComparativoDevuelveUtilidadDeAmbosPeriodos() {
+        when(asientoRepository.findByEmpresaIdOrderByFechaDescIdDesc(1L))
+                .thenReturn(List.of(asiento2(), asiento1(), asiento0()));
+        when(servicioPlanCuentas.asegurar(1L)).thenReturn(cuentas());
+
+        EstadoFinancieroComparativoDto resultado = servicio.estadoResultadosComparativo(1L,
+                LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 31),
+                LocalDate.of(2025, 3, 1), LocalDate.of(2025, 3, 31));
+
+        assertEquals(new BigDecimal("800.00"), resultado.totalActual());
+        assertEquals(new BigDecimal("0.00"), resultado.totalComparativo());
+        assertEquals(2, resultado.grupos().size());
     }
 
     @Test

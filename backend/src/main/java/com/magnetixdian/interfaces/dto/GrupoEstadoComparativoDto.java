@@ -5,7 +5,7 @@ import java.util.List;
 
 public record GrupoEstadoComparativoDto(
         String nombre,
-        List<SaldoCuentaDto> cuentas,
+        List<CuentaComparativaDto> cuentas,
         BigDecimal totalActual,
         BigDecimal totalComparativo) {
 }
