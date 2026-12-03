@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react'
 import Alert from '@mui/material/Alert'
+import Box from '@mui/material/Box'
+import Card from '@mui/material/Card'
+import CardContent from '@mui/material/CardContent'
+import Grid from '@mui/material/Grid2'
+import Typography from '@mui/material/Typography'
 import { listarAsientosContables, listarCuentasPuc, listarPeriodosContables } from '../api/client'
 import type { PeriodoContable } from '../api/client'
 import PageHeader from '../components/ui/PageHeader'
@@ -74,28 +79,49 @@ export default function DashboardPage() {
   }, [empresaId, cargandoEmpresa])
 
   return (
-    <section>
+    <Box component="section">
       <PageHeader title="Panel Principal" />
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+      <Grid container spacing={2}>
         {MODULOS_CONTABLES.map((modulo) => (
-          <div key={modulo.key} style={{ padding: 2, borderRadius: 2, background: '#fff', boxShadow: '0 1px 2px 0 rgba(0,0,0,0.1)', minHeight: 120, flex: 1, minWidth: 180, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-            <span style={{ fontWeight: 600, marginBottom: 4, textAlign: 'center' }}>{modulo.label}</span>
-            <span style={{ textAlign: 'center' }}>
-              {cargandoContabilidad
-                ? 'Cargando…'
-                : modulo.key === 'asientos'
-                  ? `Asientos contables: ${asientos}`
-                  : modulo.key === 'periodos'
-                    ? `Periodos abiertos: ${periodosAbiertos}, cerrados: ${periodosCerrados}`
-                    : `Plan de Cuentas: ${cuentasPuc} cuentas`}
-            </span>
-          </div>
+          <Grid key={modulo.key} size={{ xs: 12, sm: 6, md: 4 }}>
+            <Card sx={{ height: '100%' }}>
+              <CardContent
+                sx={{
+                  minHeight: 132,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 1,
+                  textAlign: 'center',
+                }}
+              >
+                <Typography variant="subtitle2">{modulo.label}</Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {cargandoContabilidad
+                    ? 'Cargando…'
+                    : modulo.key === 'asientos'
+                      ? `Asientos contables: ${asientos}`
+                      : modulo.key === 'periodos'
+                        ? `Periodos abiertos: ${periodosAbiertos}, cerrados: ${periodosCerrados}`
+                        : `Plan de Cuentas: ${cuentasPuc} cuentas`}
+                </Typography>
+              </CardContent>
+            </Card>
+          </Grid>
         ))}
-      </div>
+      </Grid>
       {!cargandoEmpresa && empresaId == null && (
-        <p>No tiene una empresa asignada. Contacte al administrador para vincular su cuenta a una empresa.</p>
+        <Alert severity="info" sx={{ mt: 2 }}>
+          No tiene una empresa asignada. Contacte al administrador para vincular su cuenta a una
+          empresa.
+        </Alert>
       )}
-      {errorContabilidad && <Alert severity="error">{errorContabilidad}</Alert>}
-    </section>
+      {errorContabilidad && (
+        <Alert severity="error" sx={{ mt: 2 }}>
+          {errorContabilidad}
+        </Alert>
+      )}
+    </Box>
   )
 }
