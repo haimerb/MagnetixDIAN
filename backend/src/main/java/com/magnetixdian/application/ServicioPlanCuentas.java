@@ -86,13 +86,13 @@ public class ServicioPlanCuentas {
                 .orElseThrow(() -> new IllegalArgumentException("Cuenta contable no configurada: " + codigo));
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public List<CuentaContableJpa> listar(Long empresaId) {
         Map<String, CuentaContableJpa> cuentas = asegurar(empresaId);
         return List.copyOf(cuentas.values());
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public List<CuentaContableDto> listarDto(Long empresaId) {
         return listar(empresaId).stream().map(ServicioPlanCuentas::mapear).toList();
     }
