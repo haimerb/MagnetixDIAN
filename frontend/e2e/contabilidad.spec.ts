@@ -142,7 +142,7 @@ test.describe('Contabilidad', () => {
     await stubAutenticacion(page)
   })
 
-  test('el menú de Contabilidad lleva a Asentar facturación y desde allí a Asientos contables', async ({ page }) => {
+  test('el menú separa Contabilidad de Asentar facturación', async ({ page }) => {
     await page.route('**/api/empresas/1/radian/documentos*', (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
     )
@@ -151,14 +151,14 @@ test.describe('Contabilidad', () => {
     )
 
     await loginAdmin(page)
-    await page.getByRole('button', { name: 'Contabilidad' }).click()
-    await expect(page).toHaveURL(/\/app\/contabilidad\/asentar-facturacion$/)
-    await expect(page.getByRole('heading', { name: 'Asentar la facturación' })).toBeVisible()
-
-    await page.getByRole('link', { name: 'Asientos contables' }).click()
+    await page.getByRole('button', { name: 'Contabilidad', exact: true }).click()
     await expect(page).toHaveURL(/\/app\/contabilidad(?:\?.*)?$/)
     await expect(page.getByRole('heading', { name: 'Asientos contables' })).toBeVisible()
     await expect(page.getByRole('tab', { name: 'Exógena' })).toBeVisible()
+
+    await page.getByRole('button', { name: 'Asentar facturación' }).click()
+    await expect(page).toHaveURL(/\/app\/contabilidad\/asentar-facturacion$/)
+    await expect(page.getByRole('heading', { name: 'Asentar la facturación' })).toBeVisible()
   })
 
   test('lista asientos y muestra la conciliación detallada', async ({ page }) => {
@@ -199,10 +199,13 @@ test.describe('Contabilidad', () => {
     await loginAdmin(page)
     await page.goto('/app/contabilidad?tab=puc')
     await expect(page.getByRole('heading', { name: 'Plan único de cuentas', exact: true, level: 1 })).toBeVisible()
-    await expect(page.getByText('Catálogo sin consulta pública')).toBeVisible()
+    await expect(page.getByText('Sin cuentas')).toBeVisible()
+    await expect(page.getByText('No hay cuentas para la empresa activa.')).toBeVisible()
 
     await page.getByRole('tab', { name: 'Periodos' }).click()
     await expect(page.getByRole('heading', { name: 'Periodos contables', exact: true, level: 1 })).toBeVisible()
+    await expect(page.getByText('Sin periodos contables')).toBeVisible()
+    await expect(page.getByText('Cree el primer periodo para comenzar a contabilizar.')).toBeVisible()
   })
 
   test('lista activos fijos y depreciaciones en la pestaña de contabilidad', async ({ page }) => {

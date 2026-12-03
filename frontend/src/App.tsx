@@ -39,6 +39,11 @@ const TesoreriaPage = lazy(() => import('./pages/erp/TesoreriaPage'))
 const IntegracionesPage = lazy(() => import('./pages/erp/IntegracionesPage'))
 const VentasPage = lazy(() => import('./pages/erp/VentasPage'))
 
+const CargaPage = lazy(() => import('./pages/CargaPage'))
+const ImportacionAvanzadaPage = lazy(() => import('./pages/ImportacionAvanzadaPage'))
+const ImportacionUniversalPage = lazy(() => import('./pages/ImportacionUniversalPage'))
+const MigracionContablePage = lazy(() => import('./pages/MigracionContablePage'))
+
 function RequiereAuth({ children }: { children: React.ReactNode }) {
   const { sesion } = useAuth()
   if (!sesion) return <Navigate to="/login" replace />
@@ -71,13 +76,13 @@ export default function App() {
               }
             >
               <Route index element={<DashboardPage />} />
-              <Route path="carga" element={<Navigate to="/app/contabilidad/asentar-facturacion" replace />} />
-              <Route path="importacion-avanzada" element={<Navigate to="/app/contabilidad/asentar-facturacion" replace />} />
-              <Route path="importacion-universal" element={<Navigate to="/app/contabilidad/asentar-facturacion" replace />} />
+              <Route path="carga" element={<CargaPage />} />
+              <Route path="importacion-avanzada" element={<ImportacionAvanzadaPage />} />
+              <Route path="importacion-universal" element={<ImportacionUniversalPage />} />
               <Route path="radian" element={<Navigate to="/app/contabilidad/asentar-facturacion" replace />} />
               <Route path="contabilidad/asentar-facturacion" element={<RadianPage />} />
               <Route path="contabilidad" element={<ContabilidadPage />} />
-              <Route path="migracion-contable" element={<Navigate to="/app/contabilidad/asentar-facturacion" replace />} />
+              <Route path="migracion-contable" element={<MigracionContablePage />} />
               <Route path="factura-rapida" element={<FacturaRapidaPage />} />
               <Route path="habilitacion-dian" element={<HabilitacionDianWizard />} />
               <Route path="exogena" element={<Navigate to="/app/erp/exogena" replace />} />

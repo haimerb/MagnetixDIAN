@@ -35,22 +35,37 @@ public class ServicioPlanCuentas {
     }
 
     public Map<String, CuentaContableJpa> asegurar(Long empresaId) {
-        List<CuentaContableJpa> propias = cuentaRepository.findByEmpresaId(empresaId);
-        List<CuentaContableJpa> globales = cuentaRepository.findByEmpresaIdIsNull();
+        String versionActiva = versionPuc(regimenNiif(empresaId));
+        List<CuentaContableJpa> propias = cuentaRepository.findByEmpresaId(empresaId).stream()
+                .filter(cuenta -> versionActiva.equals(cuenta.getVersionPuc()))
+                .toList();
+        List<CuentaContableJpa> globales = cuentaRepository.findByEmpresaIdIsNull().stream()
+                .filter(cuenta -> versionActiva.equals(cuenta.getVersionPuc()))
+                .toList();
         Map<String, CuentaContableJpa> porCodigo = new LinkedHashMap<>();
+        Map<String, CuentaContableJpa> globalesPorCodigo = new LinkedHashMap<>();
         for (CuentaContableJpa cuenta : globales) {
-            porCodigo.put(cuenta.getCodigo(), cuenta);
-        }
-        for (CuentaContableJpa cuenta : propias) {
-            porCodigo.put(cuenta.getCodigo(), cuenta);
+            globalesPorCodigo.put(cuenta.getCodigo(), cuenta);
         }
         List<CuentaContableJpa> faltantes = new ArrayList<>();
-        for (CuentaContableJpa cuenta : globales) {
-            boolean existe = propias.stream()
-                    .anyMatch(propia -> propia.getCodigo().equals(cuenta.getCodigo()));
-            if (!existe) {
-                faltantes.add(copia(cuenta, empresaId));
+        List<CuentaContableJpa> actualizadas = new ArrayList<>();
+        for (CuentaContableJpa propia : propias) {
+            CuentaContableJpa global = globalesPorCodigo.get(propia.getCodigo());
+            if (global != null) {
+                sincronizar(propia, global);
+                actualizadas.add(propia);
             }
+            porCodigo.put(propia.getCodigo(), propia);
+        }
+        for (CuentaContableJpa cuenta : globales) {
+            if (!porCodigo.containsKey(cuenta.getCodigo())) {
+                CuentaContableJpa copia = copia(cuenta, empresaId);
+                faltantes.add(copia);
+                porCodigo.put(cuenta.getCodigo(), copia);
+            }
+        }
+        if (!actualizadas.isEmpty()) {
+            cuentaRepository.saveAll(actualizadas);
         }
         if (!faltantes.isEmpty()) {
             List<CuentaContableJpa> guardadas = cuentaRepository.saveAll(faltantes);
@@ -165,6 +180,16 @@ public class ServicioPlanCuentas {
         return new CuentaContableDto(cuenta.getId(), cuenta.getCodigo(), cuenta.getNombre(), cuenta.getTipo(),
                 cuenta.getNaturaleza(), cuenta.getNivel(), cuenta.getVersionPuc(), cuenta.isAceptaAuxiliar(),
                 cuenta.isActiva(), cuenta.getCuentaPadreId());
+    }
+
+    private static void sincronizar(CuentaContableJpa propia, CuentaContableJpa global) {
+        propia.setNombre(global.getNombre());
+        propia.setTipo(global.getTipo());
+        propia.setNaturaleza(global.getNaturaleza());
+        propia.setNivel(global.getNivel());
+        propia.setVersionPuc(global.getVersionPuc());
+        propia.setAceptaAuxiliar(global.isAceptaAuxiliar());
+        propia.setActiva(global.isActiva());
     }
 
     private static CuentaContableJpa copia(CuentaContableJpa cuenta, Long empresaId) {
