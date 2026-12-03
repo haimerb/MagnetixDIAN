@@ -10,16 +10,22 @@ import Pagination from '@mui/material/Pagination'
 import Select from '@mui/material/Select'
 import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
+import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined'
 import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined'
 import {
+  exportarReporteContable,
   listarAuxiliaresContables,
   listarLibroDiario,
   listarLibroMayor,
   type AsientoContable,
+  type FiltrosReporteContable,
+  type FormatoExportacionContable,
   type MovimientoContable,
   type Pagina,
+  type ReporteContableExportable,
 } from '../../api/client'
 import SectionCard from '../../components/ui/SectionCard'
+import { descargarBlob } from '../../utils/descargarArchivo'
 import { money } from '../facturacion/calculos'
 import TablaDatos, { type ColumnaTabla, type FilaTabla } from './TablaDatos'
 
@@ -29,6 +35,12 @@ type LibrosTabProps = {
 }
 
 type TipoLibro = 'diario' | 'mayor' | 'auxiliares'
+
+const REPORTE_POR_TIPO: Record<TipoLibro, ReporteContableExportable> = {
+  diario: 'libro-diario',
+  mayor: 'libro-mayor',
+  auxiliares: 'auxiliares',
+}
 
 const COLUMNAS_DIARIO: ColumnaTabla[] = [
   { id: 'numero', label: 'Número' },
@@ -59,6 +71,31 @@ export default function LibrosTab({ empresaId, cargandoEmpresa }: LibrosTabProps
   const [movimientos, setMovimientos] = useState<Pagina<MovimientoContable> | null>(null)
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [exportando, setExportando] = useState<FormatoExportacionContable | null>(null)
+  const [errorExportacion, setErrorExportacion] = useState<string | null>(null)
+
+  const exportar = useCallback(
+    async (formato: FormatoExportacionContable) => {
+      if (empresaId == null) return
+      setExportando(formato)
+      setErrorExportacion(null)
+      const filtros: FiltrosReporteContable = {}
+      if (fechaDesde) filtros.fechaDesde = fechaDesde
+      if (fechaHasta) filtros.fechaHasta = fechaHasta
+      if (codigoCuenta) filtros.codigoCuenta = codigoCuenta
+      const fechaArchivo = fechaHasta || fechaDesde || new Date().toISOString().slice(0, 10)
+      try {
+        const reporte = REPORTE_POR_TIPO[tipo]
+        const blob = await exportarReporteContable(empresaId, reporte, formato, filtros)
+        descargarBlob(blob, `${reporte}-${fechaArchivo}.${formato}`)
+      } catch {
+        setErrorExportacion('No se pudo exportar el reporte.')
+      } finally {
+        setExportando(null)
+      }
+    },
+    [codigoCuenta, empresaId, fechaDesde, fechaHasta, tipo],
+  )
 
   const consultar = useCallback(async () => {
     if (empresaId == null) {
@@ -125,9 +162,10 @@ export default function LibrosTab({ empresaId, cargandoEmpresa }: LibrosTabProps
   return (
     <Box component="section" sx={{ display: 'grid', gap: 3 }}>
       {error && <Alert severity="error">{error}</Alert>}
+      {errorExportacion && <Alert severity="error">{errorExportacion}</Alert>}
       <SectionCard title="Filtros" subtitle="Rango de fechas y tipo de libro">
         <Grid container spacing={2}>
-          <Grid size={{ xs: 12, md: 4 }}>
+          <Grid size={{ xs: 12, md: 3 }}>
             <FormControl fullWidth size="small">
               <InputLabel id="tipo-libro-label">Libro</InputLabel>
               <Select
@@ -144,7 +182,7 @@ export default function LibrosTab({ empresaId, cargandoEmpresa }: LibrosTabProps
               </Select>
             </FormControl>
           </Grid>
-          <Grid size={{ xs: 12, md: 3 }}>
+          <Grid size={{ xs: 12, md: 2 }}>
             <TextField
               fullWidth
               size="small"
@@ -158,7 +196,7 @@ export default function LibrosTab({ empresaId, cargandoEmpresa }: LibrosTabProps
               }}
             />
           </Grid>
-          <Grid size={{ xs: 12, md: 3 }}>
+          <Grid size={{ xs: 12, md: 2 }}>
             <TextField
               fullWidth
               size="small"
@@ -172,10 +210,30 @@ export default function LibrosTab({ empresaId, cargandoEmpresa }: LibrosTabProps
               }}
             />
           </Grid>
-          <Grid size={{ xs: 12, md: 2 }}>
-            <Button fullWidth variant="contained" onClick={consultar} disabled={empresaId == null}>
-              Consultar
-            </Button>
+          <Grid size={{ xs: 12, md: 5 }}>
+            <Stack direction="row" spacing={1}>
+              <Button fullWidth variant="contained" onClick={consultar} disabled={empresaId == null}>
+                Consultar
+              </Button>
+              <Button
+                fullWidth
+                variant="outlined"
+                startIcon={<FileDownloadOutlinedIcon />}
+                onClick={() => exportar('xlsx')}
+                disabled={empresaId == null || exportando !== null}
+              >
+                Excel
+              </Button>
+              <Button
+                fullWidth
+                variant="outlined"
+                startIcon={<FileDownloadOutlinedIcon />}
+                onClick={() => exportar('pdf')}
+                disabled={empresaId == null || exportando !== null}
+              >
+                PDF
+              </Button>
+            </Stack>
           </Grid>
           {tipo !== 'diario' && (
             <Grid size={{ xs: 12, md: 4 }}>

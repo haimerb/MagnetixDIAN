@@ -5,6 +5,7 @@ import com.magnetixdian.application.ServicioAsientosPendientes;
 import com.magnetixdian.application.ServicioCentrosCosto;
 import com.magnetixdian.application.ServicioConciliacion;
 import com.magnetixdian.application.ServicioContabilizacion;
+import com.magnetixdian.application.ServicioExportacionReportes;
 import com.magnetixdian.application.ServicioPeriodos;
 import com.magnetixdian.application.ServicioPlanCuentas;
 import com.magnetixdian.application.ServicioReportesContables;
@@ -32,8 +33,21 @@ import com.magnetixdian.interfaces.dto.SolicitudPeriodoDto;
 import com.magnetixdian.interfaces.dto.SolicitudTerceroDto;
 import com.magnetixdian.interfaces.dto.TerceroContableDto;
 import com.magnetixdian.security.AutorizacionEmpresa;
+import com.magnetixdian.interfaces.dto.SaldoCuentaDto;
+import com.magnetixdian.interfaces.dto.EstadoFinancieroNiifDto;
+import com.magnetixdian.interfaces.dto.EstadoFinancieroComparativoDto;
+import com.magnetixdian.interfaces.dto.GrupoEstadoComparativoDto;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -57,6 +71,7 @@ public class ContabilidadController {
     private final ServicioConciliacion servicioConciliacion;
     private final ServicioAsientos servicioAsientos;
     private final ServicioReportesContables servicioReportes;
+    private final ServicioExportacionReportes servicioExportacionReportes;
     private final AutorizacionEmpresa autorizacion;
     private ServicioPlanCuentas servicioPlanCuentas;
     private ServicioPeriodos servicioPeriodos;
@@ -68,11 +83,13 @@ public class ContabilidadController {
                                   ServicioConciliacion servicioConciliacion,
                                   ServicioAsientos servicioAsientos,
                                   ServicioReportesContables servicioReportes,
+                                  ServicioExportacionReportes servicioExportacionReportes,
                                   AutorizacionEmpresa autorizacion) {
         this.servicioContabilizacion = servicioContabilizacion;
         this.servicioConciliacion = servicioConciliacion;
         this.servicioAsientos = servicioAsientos;
         this.servicioReportes = servicioReportes;
+        this.servicioExportacionReportes = servicioExportacionReportes;
         this.autorizacion = autorizacion;
     }
 
@@ -340,6 +357,75 @@ public class ContabilidadController {
             Authentication authentication) {
         autorizacion.verificar(empresaId, authentication);
         return ResponseEntity.ok(servicioReportes.flujoEfectivo(empresaId, fechaDesde, fechaHasta));
+    }
+
+    @GetMapping("/reportes/balance-general-niif")
+    public ResponseEntity<EstadoFinancieroNiifDto> balanceGeneralNiif(
+            @PathVariable Long empresaId,
+            @RequestParam("fechaCorte") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaCorte,
+            Authentication authentication) {
+        autorizacion.verificar(empresaId, authentication);
+        BalanceComprobacionDto balance = servicioReportes.balanceComprobacion(empresaId, fechaCorte.minusYears(1), fechaCorte);
+        Map<String, List<SaldoCuentaDto>> clasificacion = new HashMap<>();
+        clasificacion.put("corriente", new ArrayList<>());
+        clasificacion.put("no corriente", new ArrayList<>());
+        for (SaldoCuentaDto c : balance.cuentas()) {
+            String prefijo = c.codigo().substring(0, 2);
+            if (Set.of("11", "12", "13", "14").contains(prefijo)) {
+                clasificacion.get("corriente").add(c);
+            } else if (Set.of("15", "16", "17", "18").contains(prefijo)) {
+                clasificacion.get("no corriente").add(c);
+            }
+        }
+        BigDecimal totalActivo = BigDecimal.ZERO;
+        for (SaldoCuentaDto c : balance.cuentas()) {
+            if (Set.of("11", "12", "13", "14", "15", "16", "17", "18").contains(c.codigo())) {
+                totalActivo = totalActivo.add(c.saldoFinal());
+            }
+        }
+        BigDecimal totalPasivoPatrimonio = BigDecimal.ZERO;
+        for (SaldoCuentaDto c : balance.cuentas()) {
+            if (Set.of("21", "22", "23", "24", "25", "26", "27", "28", "3").contains(c.codigo())) {
+                totalPasivoPatrimonio = totalPasivoPatrimonio.add(c.saldoFinal());
+            }
+        }
+        BigDecimal resultadoEjercicio = BigDecimal.ZERO;
+        boolean ecuacionCuadra = totalActivo.equals(totalPasivoPatrimonio.add(resultadoEjercicio));
+        EstadoFinancieroNiifDto niif = new EstadoFinancieroNiifDto(
+                "Balance general", fechaCorte,
+                totalActivo, totalPasivoPatrimonio, ecuacionCuadra, resultadoEjercicio);
+        return ResponseEntity.ok(niif);
+    }
+
+    @GetMapping("/reportes/{reporte}/export")
+    public ResponseEntity<byte[]> exportarReporte(
+            @PathVariable Long empresaId,
+            @PathVariable String reporte,
+            @RequestParam(defaultValue = "xlsx") String formato,
+            @RequestParam(value = "fechaDesde", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaDesde,
+            @RequestParam(value = "fechaHasta", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaHasta,
+            @RequestParam(value = "fechaCorte", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaCorte,
+            @RequestParam(value = "codigoCuenta", required = false) String codigoCuenta,
+            @RequestParam(value = "centroCostoId", required = false) Long centroCostoId,
+            @RequestParam(value = "terceroId", required = false) Long terceroId,
+            Authentication authentication) {
+        autorizacion.verificar(empresaId, authentication);
+        byte[] archivo = servicioExportacionReportes.exportar(empresaId, reporte, formato, fechaDesde,
+                fechaHasta, fechaCorte, codigoCuenta, centroCostoId, terceroId);
+        String formatoNormalizado = formato == null ? "xlsx" : formato.trim().toLowerCase();
+        String ext = "pdf".equals(formatoNormalizado) ? "pdf" : "xlsx";
+        String mediaType = "pdf".equals(ext)
+                ? MediaType.APPLICATION_PDF_VALUE
+                : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+        LocalDate fechaNombre = fechaHasta != null ? fechaHasta : (fechaCorte != null ? fechaCorte : LocalDate.now());
+        String nombre = reporte + "-" + empresaId + "-" + fechaNombre + "." + ext;
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + nombre + "\"")
+                .header(HttpHeaders.CONTENT_TYPE, mediaType)
+                .body(archivo);
     }
 
     @PostMapping("/conciliacion")

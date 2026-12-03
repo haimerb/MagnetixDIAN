@@ -9,7 +9,9 @@ import com.magnetixdian.domain.erp.evento.ActivoDadoBajaEvent;
 import com.magnetixdian.domain.erp.evento.CobroClienteEvent;
 import com.magnetixdian.domain.erp.evento.CompraRecibidaEvent;
 import com.magnetixdian.domain.erp.evento.DepreciacionCalculadaEvent;
+import com.magnetixdian.domain.erp.evento.MovimientoInventarioEvent;
 import com.magnetixdian.domain.erp.evento.PagoProveedorEvent;
+import com.magnetixdian.domain.erp.evento.VentaAprobadaEvent;
 import com.magnetixdian.infrastructure.persistence.AsientoContableJpa;
 import com.magnetixdian.infrastructure.persistence.AsientoContableRepository;
 import com.magnetixdian.infrastructure.persistence.CuentaContableJpa;
@@ -93,6 +95,73 @@ class ContabilizadorEventosErpTest {
     void facturaRechazadaNoContabiliza() {
         contabilizador.contabilizarFactura(factura("RECHAZADA"));
         verifyNoInteractions(asientoRepository, periodoRepository, servicioPlanCuentas);
+    }
+
+    @Test
+    void contabilizaVentaAprobada() {
+        prepararGuardado(ContabilizadorEventosErp.ORIGEN_PEDIDO, 21L,
+                ContabilizadorEventosErp.TIPO_VENTA);
+
+        contabilizador.contabilizarVentaAprobada(ventaAprobada());
+
+        AsientoContableJpa guardado = capturarAsiento();
+        assertEquals("VENTA", guardado.getTipoEvento());
+        assertEquals(ContabilizadorEventosErp.ORIGEN_PEDIDO, guardado.getOrigen());
+        assertEquals(21L, guardado.getOrigenId());
+        assertEquals(new BigDecimal("1190.00"), guardado.getTotalDebito());
+        assertEquals(new BigDecimal("1190.00"), guardado.getTotalCredito());
+        assertEquals(3, guardado.getLineas().size());
+        assertEquals("130505", guardado.getLineas().get(0).getCuentaContable().getCodigo());
+        assertEquals(new BigDecimal("1190.00"), guardado.getLineas().get(0).getDebito());
+        assertEquals("413505", guardado.getLineas().get(1).getCuentaContable().getCodigo());
+        assertEquals(new BigDecimal("1000.00"), guardado.getLineas().get(1).getCredito());
+        assertEquals("240805", guardado.getLineas().get(2).getCuentaContable().getCodigo());
+        assertEquals(new BigDecimal("190.00"), guardado.getLineas().get(2).getCredito());
+    }
+
+    @Test
+    void contabilizaEntradaInventario() {
+        prepararGuardado(ContabilizadorEventosErp.ORIGEN_INVENTARIO, 61L,
+                ContabilizadorEventosErp.TIPO_INVENTARIO);
+
+        contabilizador.contabilizarMovimientoInventario(movimientoInventario("ENTRADA", 61L));
+
+        AsientoContableJpa guardado = capturarAsiento();
+        assertEquals(ContabilizadorEventosErp.TIPO_INVENTARIO, guardado.getTipoEvento());
+        assertEquals(ContabilizadorEventosErp.ORIGEN_INVENTARIO, guardado.getOrigen());
+        assertEquals(61L, guardado.getOrigenId());
+        assertEquals(new BigDecimal("2000.00"), guardado.getTotalDebito());
+        assertEquals(new BigDecimal("2000.00"), guardado.getTotalCredito());
+        assertEquals("140505", guardado.getLineas().get(0).getCuentaContable().getCodigo());
+        assertEquals(new BigDecimal("2000.00"), guardado.getLineas().get(0).getDebito());
+        assertEquals("519505", guardado.getLineas().get(1).getCuentaContable().getCodigo());
+        assertEquals(new BigDecimal("2000.00"), guardado.getLineas().get(1).getCredito());
+    }
+
+    @Test
+    void contabilizaSalidaInventario() {
+        prepararGuardado(ContabilizadorEventosErp.ORIGEN_INVENTARIO, 62L,
+                ContabilizadorEventosErp.TIPO_INVENTARIO);
+
+        contabilizador.contabilizarMovimientoInventario(movimientoInventario("SALIDA", 62L));
+
+        AsientoContableJpa guardado = capturarAsiento();
+        assertEquals("519505", guardado.getLineas().get(0).getCuentaContable().getCodigo());
+        assertEquals(new BigDecimal("2000.00"), guardado.getLineas().get(0).getDebito());
+        assertEquals("140505", guardado.getLineas().get(1).getCuentaContable().getCodigo());
+        assertEquals(new BigDecimal("2000.00"), guardado.getLineas().get(1).getCredito());
+    }
+
+    @Test
+    void ventaAprobadaDuplicadaNoCreaSegundoAsiento() {
+        when(asientoRepository.findByEmpresaIdAndOrigenAndOrigenIdAndTipoEvento(
+                1L, ContabilizadorEventosErp.ORIGEN_PEDIDO, 21L,
+                ContabilizadorEventosErp.TIPO_VENTA)).thenReturn(Optional.of(asientoPrevio()));
+
+        contabilizador.contabilizarVentaAprobada(ventaAprobada());
+        contabilizador.contabilizarVentaAprobada(ventaAprobada());
+
+        verify(asientoRepository, never()).saveAndFlush(any(AsientoContableJpa.class));
     }
 
     @Test
@@ -326,6 +395,18 @@ class ContabilizadorEventosErpTest {
                 new BigDecimal("1190"), new BigDecimal("1140"), null);
     }
 
+    private static VentaAprobadaEvent ventaAprobada() {
+        return new VentaAprobadaEvent(1L, 21L, 5L, "PED-0021", "900123456", "Cliente Prueba",
+                FECHA, new BigDecimal("1000"), new BigDecimal("190"), new BigDecimal("1190"),
+                OffsetDateTime.parse("2026-03-15T08:00:00Z"));
+    }
+
+    private static MovimientoInventarioEvent movimientoInventario(String tipo, Long movimientoId) {
+        return new MovimientoInventarioEvent(1L, movimientoId, tipo, "BODEGA-1", "P-001", "Producto",
+                new BigDecimal("10"), new BigDecimal("200"), new BigDecimal("2000"), FECHA,
+                "COMPRA", "7", OffsetDateTime.parse("2026-03-15T08:30:00Z"));
+    }
+
     private static CompraRecibidaEvent compra() {
         return new CompraRecibidaEvent(1L, 12L, 13L, "OC-0007", "900654321", "Proveedor Prueba",
                 "BODEGA-1", FECHA, new BigDecimal("1190"), new BigDecimal("1000"),
@@ -381,6 +462,7 @@ class ContabilizadorEventosErpTest {
         cuentas.put("130505", cuenta("130505", "Clientes", "ACTIVO", "DEUDORA"));
         cuentas.put("135515", cuenta("135515", "IVA descontable", "ACTIVO", "DEUDORA"));
         cuentas.put("135520", cuenta("135520", "Retenciones", "ACTIVO", "DEUDORA"));
+        cuentas.put("140505", cuenta("140505", "Mercancías en almacén", "ACTIVO", "DEUDORA"));
         cuentas.put("220505", cuenta("220505", "Proveedores", "PASIVO", "ACREEDORA"));
         cuentas.put("236505", cuenta("236505", "Retención en la fuente", "PASIVO", "ACREEDORA"));
         cuentas.put("240805", cuenta("240805", "IVA generado", "PASIVO", "ACREEDORA"));
