@@ -9,6 +9,7 @@ import com.magnetixdian.interfaces.dto.CalendarioTributarioDto;
 import com.magnetixdian.interfaces.dto.CausacionImpuestoDto;
 import com.magnetixdian.interfaces.dto.CertificadoImpuestoDto;
 import com.magnetixdian.interfaces.dto.DeclaracionImpuestoDto;
+import com.magnetixdian.interfaces.dto.DeclaracionXmlDto;
 import com.magnetixdian.interfaces.dto.PagoImpuestoDto;
 import com.magnetixdian.interfaces.dto.ResponsabilidadFiscalDto;
 import com.magnetixdian.interfaces.dto.ResultadoCalculoImpuestoDto;
@@ -307,5 +308,16 @@ class ImpuestosControllerTest {
         mockMvc.perform(get("/api/empresas/1/impuestos/calendario").param("anio", "2026"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].periodo").value("2026-03"));
+    }
+
+    @Test
+    void obtenerXmlDeclaracion() throws Exception {
+        when(servicioDeclaraciones.generarXml(eq(1L), eq(7L)))
+                .thenReturn(new DeclaracionXmlDto(7L, "<xml>test</xml>"));
+
+        mockMvc.perform(get("/api/empresas/1/impuestos/declaraciones/7/xml"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.declaracionId").value(7))
+                .andExpect(jsonPath("$.xml").value("<xml>test</xml>"));
     }
 }
