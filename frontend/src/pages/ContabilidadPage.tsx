@@ -1,7 +1,7 @@
 import Box from '@mui/material/Box'
 import Tab from '@mui/material/Tab'
 import Tabs from '@mui/material/Tabs'
-import Typography from '@mui/material/Typography'
+import PageHeader from '../components/ui/PageHeader'
 import { useSearchParams } from 'react-router-dom'
 import ActivosTab from '../features/contabilidad/ActivosTab'
 import AsientosTab from '../features/contabilidad/AsientosTab'
@@ -10,11 +10,13 @@ import CatalogosTab from '../features/contabilidad/CatalogosTab'
 import ExogenaTab from '../features/contabilidad/ExogenaTab'
 import ImpuestosTab from '../features/contabilidad/ImpuestosTab'
 import LibrosTab from '../features/contabilidad/LibrosTab'
+import PendientesTab from '../features/contabilidad/PendientesTab'
 import PeriodosTab from '../features/contabilidad/PeriodosTab'
 import { useEmpresaActiva } from '../features/auth/useEmpresaActiva'
 
 const SECCIONES = [
   { value: 'asientos', label: 'Asientos', titulo: 'Asientos contables' },
+  { value: 'pendientes', label: 'Pendientes', titulo: 'Asientos pendientes' },
   { value: 'puc', label: 'PUC', titulo: 'Plan único de cuentas' },
   { value: 'periodos', label: 'Periodos', titulo: 'Periodos contables' },
   { value: 'activos', label: 'Activos fijos', titulo: 'Activos fijos y depreciación' },
@@ -37,9 +39,7 @@ export default function ContabilidadPage() {
 
   return (
     <Box component="section" sx={{ display: 'grid', gap: 3 }}>
-      <Typography component="h1" variant="h5">
-        {titulo}
-      </Typography>
+      <PageHeader title={titulo} subtitle="Asientos, pendientes, PUC, periodos, activos, exógena, libros, balances e impuestos." />
       <Tabs
         value={tab}
         onChange={(_, valor) => setSearchParams({ tab: String(valor) })}
@@ -52,8 +52,14 @@ export default function ContabilidadPage() {
         ))}
       </Tabs>
       {tab === 'asientos' && <AsientosTab empresaId={empresaId} cargandoEmpresa={cargandoEmpresa} />}
+      {tab === 'pendientes' && <PendientesTab empresaId={empresaId} cargandoEmpresa={cargandoEmpresa} />}
       {tab === 'puc' && (
-        <CatalogosTab titulo="Plan único de cuentas" descripcion="Catálogo sin consulta pública" />
+        <CatalogosTab
+          empresaId={empresaId}
+          cargandoEmpresa={cargandoEmpresa}
+          titulo="Plan único de cuentas"
+          descripcion="Cuentas contables de la empresa activa"
+        />
       )}
       {tab === 'periodos' && <PeriodosTab empresaId={empresaId} cargandoEmpresa={cargandoEmpresa} />}
       {tab === 'activos' && <ActivosTab empresaId={empresaId} cargandoEmpresa={cargandoEmpresa} />}

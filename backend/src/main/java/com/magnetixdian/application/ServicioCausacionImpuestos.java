@@ -1,5 +1,6 @@
 package com.magnetixdian.application;
 
+import com.magnetixdian.domain.erp.evento.ImpuestoCausadoEvent;
 import com.magnetixdian.infrastructure.persistence.ImpuestoCausacionJpa;
 import com.magnetixdian.infrastructure.persistence.ImpuestoCausacionRepository;
 import com.magnetixdian.infrastructure.persistence.ImpuestoPagoJpa;
@@ -9,10 +10,12 @@ import com.magnetixdian.interfaces.dto.PagoImpuestoDto;
 import com.magnetixdian.interfaces.dto.ResultadoCalculoImpuestoDto;
 import com.magnetixdian.interfaces.dto.SolicitudCausacionImpuestoDto;
 import com.magnetixdian.interfaces.dto.SolicitudPagoImpuestoDto;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Locale;
 
@@ -23,15 +26,18 @@ public class ServicioCausacionImpuestos {
     private final ImpuestoPagoRepository pagoRepository;
     private final ServicioTarifasImpuesto servicioTarifas;
     private final ServicioResponsabilidadesFiscales servicioResponsabilidades;
+    private final ApplicationEventPublisher eventPublisher;
 
     public ServicioCausacionImpuestos(ImpuestoCausacionRepository causacionRepository,
                                       ImpuestoPagoRepository pagoRepository,
                                       ServicioTarifasImpuesto servicioTarifas,
-                                      ServicioResponsabilidadesFiscales servicioResponsabilidades) {
+                                      ServicioResponsabilidadesFiscales servicioResponsabilidades,
+                                      ApplicationEventPublisher eventPublisher) {
         this.causacionRepository = causacionRepository;
         this.pagoRepository = pagoRepository;
         this.servicioTarifas = servicioTarifas;
         this.servicioResponsabilidades = servicioResponsabilidades;
+        this.eventPublisher = eventPublisher;
     }
 
     public CausacionImpuestoDto causar(Long empresaId, SolicitudCausacionImpuestoDto solicitud) {
@@ -74,7 +80,22 @@ public class ServicioCausacionImpuestos {
         causacion.setValor(calculo.valor());
         causacion.setEstado("CAUSADO");
         causacion.setObservaciones(recortar(solicitud.observaciones()));
-        return mapear(causacionRepository.save(causacion));
+        ImpuestoCausacionJpa guardado = causacionRepository.save(causacion);
+        eventPublisher.publishEvent(new ImpuestoCausadoEvent(
+                empresaId,
+                guardado.getId(),
+                guardado.getImpuestoCodigo(),
+                guardado.getConceptoCodigo(),
+                guardado.getOrigen(),
+                guardado.getOrigenId(),
+                guardado.getTerceroId(),
+                guardado.getPeriodo(),
+                guardado.getFecha(),
+                guardado.getBaseImponible(),
+                guardado.getTarifa(),
+                guardado.getValor(),
+                OffsetDateTime.now()));
+        return mapear(guardado);
     }
 
     public List<CausacionImpuestoDto> listarPorPeriodo(Long empresaId, String periodo) {

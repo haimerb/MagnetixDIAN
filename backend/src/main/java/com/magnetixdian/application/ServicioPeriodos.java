@@ -2,6 +2,7 @@ package com.magnetixdian.application;
 
 import com.magnetixdian.interfaces.dto.PeriodoContableDto;
 import com.magnetixdian.interfaces.dto.SolicitudPeriodoDto;
+import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,9 +15,11 @@ import java.util.List;
 public class ServicioPeriodos {
 
     private final JdbcTemplate jdbc;
+    private final AuditoriaService auditoria;
 
-    public ServicioPeriodos(JdbcTemplate jdbc) {
+    public ServicioPeriodos(JdbcTemplate jdbc, AuditoriaService auditoria) {
         this.jdbc = jdbc;
+        this.auditoria = auditoria;
     }
 
     @Transactional(readOnly = true)
@@ -33,6 +36,19 @@ public class ServicioPeriodos {
 
     public PeriodoContableDto crear(Long empresaId, SolicitudPeriodoDto solicitud) {
         validar(solicitud);
+        String estadoExistente = null;
+        try {
+            estadoExistente = jdbc.queryForObject("""
+                    SELECT estado FROM periodo_contable WHERE empresa_id = ? AND anio = ? AND mes = ?
+                    """, String.class, empresaId, solicitud.anio(), solicitud.mes());
+        } catch (EmptyResultDataAccessException ignored) {
+        }
+        if ("CERRADO".equals(estadoExistente)) {
+            auditoria.registrarEnEmpresa(empresaId, AuditoriaService.usuarioActual(),
+                    "PERIODO_REAPERTURA_RECHAZADA", "periodo_contable", null,
+                    "anio=" + solicitud.anio() + ", mes=" + solicitud.mes());
+            throw new IllegalArgumentException("El periodo contable ya está cerrado y no se puede reabrir.");
+        }
         jdbc.update("""
                 INSERT INTO periodo_contable (empresa_id, anio, mes, fecha_desde, fecha_hasta, estado)
                 VALUES (?, ?, ?, ?, ?, 'ABIERTO')
@@ -51,21 +67,6 @@ public class ServicioPeriodos {
                 rs.getLong("id"), rs.getInt("anio"), rs.getInt("mes"),
                 rs.getDate("fecha_desde").toLocalDate(), rs.getDate("fecha_hasta").toLocalDate(),
                 rs.getString("estado")), empresaId, solicitud.anio(), solicitud.mes());
-    }
-
-    public PeriodoContableDto cerrar(Long empresaId, Long periodoId) {
-        jdbc.update("""
-                UPDATE periodo_contable
-                SET estado = 'CERRADO', cerrado_en = now(), updated_at = now()
-                WHERE id = ? AND empresa_id = ?
-                """, periodoId, empresaId);
-        return jdbc.queryForObject("""
-                SELECT id, anio, mes, fecha_desde, fecha_hasta, estado
-                FROM periodo_contable WHERE id = ? AND empresa_id = ?
-                """, (rs, fila) -> new PeriodoContableDto(
-                rs.getLong("id"), rs.getInt("anio"), rs.getInt("mes"),
-                rs.getDate("fecha_desde").toLocalDate(), rs.getDate("fecha_hasta").toLocalDate(),
-                rs.getString("estado")), periodoId, empresaId);
     }
 
     private void validar(SolicitudPeriodoDto solicitud) {

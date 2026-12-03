@@ -136,6 +136,7 @@ magnetixdian:
   cron:
     reminder: ${REMINDER_CRON:0 0 9 * * *}
     generador: ${GENERATOR_CRON:0 0 2 1 1 *}
+    depreciacion: ${DEPRECIACION_CRON:0 0 3 1 * *}
 
 integraciones:
   exigir-firma-webhook: ${INTEGRACIONES_EXIGIR_FIRMA_WEBHOOK:false}

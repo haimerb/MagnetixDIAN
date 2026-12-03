@@ -6,8 +6,12 @@ import com.magnetixdian.infrastructure.persistence.DeclaracionImpuestoJpa;
 import com.magnetixdian.infrastructure.persistence.DeclaracionImpuestoRepository;
 import com.magnetixdian.infrastructure.persistence.ImpuestoCausacionRepository;
 import com.magnetixdian.infrastructure.persistence.ImpuestoPagoRepository;
+import com.magnetixdian.infrastructure.pdf.GeneradorDeclaracionPdfFactory;
+import com.magnetixdian.infrastructure.xml.GeneradorDeclaracionXmlFactory;
 import com.magnetixdian.interfaces.dto.CalendarioTributarioDto;
 import com.magnetixdian.interfaces.dto.DeclaracionImpuestoDto;
+import com.magnetixdian.interfaces.dto.DeclaracionPdfDto;
+import com.magnetixdian.interfaces.dto.DeclaracionXmlDto;
 import com.magnetixdian.interfaces.dto.SolicitudDeclaracionImpuestoDto;
 import org.springframework.stereotype.Service;
 
@@ -23,15 +27,21 @@ public class ServicioDeclaracionesImpuesto {
     private final ImpuestoCausacionRepository causacionRepository;
     private final ImpuestoPagoRepository pagoRepository;
     private final CalendarioTributarioRepository calendarioRepository;
+    private final GeneradorDeclaracionXmlFactory generadorXmlFactory;
+    private final GeneradorDeclaracionPdfFactory generadorPdfFactory;
 
     public ServicioDeclaracionesImpuesto(DeclaracionImpuestoRepository declaracionRepository,
                                          ImpuestoCausacionRepository causacionRepository,
                                          ImpuestoPagoRepository pagoRepository,
-                                         CalendarioTributarioRepository calendarioRepository) {
+                                         CalendarioTributarioRepository calendarioRepository,
+                                         GeneradorDeclaracionXmlFactory generadorXmlFactory,
+                                         GeneradorDeclaracionPdfFactory generadorPdfFactory) {
         this.declaracionRepository = declaracionRepository;
         this.causacionRepository = causacionRepository;
         this.pagoRepository = pagoRepository;
         this.calendarioRepository = calendarioRepository;
+        this.generadorXmlFactory = generadorXmlFactory;
+        this.generadorPdfFactory = generadorPdfFactory;
     }
 
     public DeclaracionImpuestoDto generarBorrador(Long empresaId, SolicitudDeclaracionImpuestoDto solicitud) {
@@ -101,6 +111,24 @@ public class ServicioDeclaracionesImpuesto {
                 .orElseThrow(() -> new IllegalArgumentException("Declaración no encontrada."));
         declaracion.setEstado("PRESENTADA");
         return mapear(declaracionRepository.save(declaracion));
+    }
+
+    public DeclaracionXmlDto generarXml(Long empresaId, Long declaracionId) {
+        DeclaracionImpuestoJpa declaracion = declaracionRepository.findById(declaracionId)
+                .filter(registro -> registro.getEmpresaId().equals(empresaId))
+                .orElseThrow(() -> new IllegalArgumentException("Declaración no encontrada."));
+        var generador = generadorXmlFactory.getGenerador(declaracion.getImpuestoCodigo());
+        String xml = generador.generar(declaracion);
+        return new DeclaracionXmlDto(declaracionId, xml);
+    }
+
+    public DeclaracionPdfDto generarPdf(Long empresaId, Long declaracionId) {
+        DeclaracionImpuestoJpa declaracion = declaracionRepository.findById(declaracionId)
+                .filter(registro -> registro.getEmpresaId().equals(empresaId))
+                .orElseThrow(() -> new IllegalArgumentException("Declaración no encontrada."));
+        var generador = generadorPdfFactory.getGenerador(declaracion.getImpuestoCodigo());
+        byte[] pdf = generador.generar(declaracion);
+        return new DeclaracionPdfDto(declaracionId, pdf);
     }
 
     public List<CalendarioTributarioDto> listarCalendario(Integer anio) {

@@ -9,5 +9,11 @@ public record SolicitudAsientoDto(
         String tipoEvento,
         List<SolicitudLineaAsientoDto> lineas,
         String origen,
-        Long origenId) {
+        Long origenId,
+        String estado) {
+
+    public SolicitudAsientoDto(LocalDate fecha, String descripcion, String tipoEvento,
+                               List<SolicitudLineaAsientoDto> lineas, String origen, Long origenId) {
+        this(fecha, descripcion, tipoEvento, lineas, origen, origenId, null);
+    }
 }
