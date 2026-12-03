@@ -10,6 +10,8 @@ public final class PlanCuentas {
     public static final String VENTAS = "413505";
     public static final String DEVOLUCIONES_VENTAS = "413515";
     public static final String COMPRAS = "519505";
+    public static final String COSTO_VENTAS = "519505";
+    public static final String INVENTARIO = "140505";
     public static final String DEVOLUCIONES_COMPRAS = "529515";
     public static final String IVA_GENERADO = "240805";
     public static final String IVA_DESCONTABLE = "135515";
@@ -31,6 +33,7 @@ public final class PlanCuentas {
         NOMBRES.put(VENTAS, "Ventas");
         NOMBRES.put(DEVOLUCIONES_VENTAS, "Devoluciones ventas");
         NOMBRES.put(COMPRAS, "Compras");
+        NOMBRES.put(INVENTARIO, "Mercancías en almacén");
         NOMBRES.put(DEVOLUCIONES_COMPRAS, "Devoluciones compras");
         NOMBRES.put(IVA_GENERADO, "IVA generado");
         NOMBRES.put(IVA_DESCONTABLE, "IVA descontable");

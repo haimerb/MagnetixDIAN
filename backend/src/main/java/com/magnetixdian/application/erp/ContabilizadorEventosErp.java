@@ -10,7 +10,9 @@ import com.magnetixdian.domain.erp.evento.ActivoDadoBajaEvent;
 import com.magnetixdian.domain.erp.evento.CobroClienteEvent;
 import com.magnetixdian.domain.erp.evento.CompraRecibidaEvent;
 import com.magnetixdian.domain.erp.evento.DepreciacionCalculadaEvent;
+import com.magnetixdian.domain.erp.evento.MovimientoInventarioEvent;
 import com.magnetixdian.domain.erp.evento.PagoProveedorEvent;
+import com.magnetixdian.domain.erp.evento.VentaAprobadaEvent;
 import com.magnetixdian.interfaces.dto.FacturaEmitidaEvent;
 import com.magnetixdian.interfaces.dto.SolicitudAsientoDto;
 import com.magnetixdian.interfaces.dto.SolicitudLineaAsientoDto;
@@ -40,6 +42,8 @@ public class ContabilizadorEventosErp {
     public static final String ORIGEN_COBRO = "COBRO";
     public static final String ORIGEN_DEPRECIACION = "DEPRECIACION";
     public static final String ORIGEN_ACTIVO = "ACTIVO";
+    public static final String ORIGEN_PEDIDO = "PEDIDO";
+    public static final String ORIGEN_INVENTARIO = "INVENTARIO";
 
     public static final String TIPO_VENTA = "VENTA";
     public static final String TIPO_COMPRA = "COMPRA";
@@ -48,6 +52,7 @@ public class ContabilizadorEventosErp {
     public static final String TIPO_DEPRECIACION = "DEPRECIACION";
     public static final String TIPO_ADQUISICION_ACTIVO = "ADQUISICION_ACTIVO";
     public static final String TIPO_BAJA_ACTIVO = "BAJA_ACTIVO";
+    public static final String TIPO_INVENTARIO = "INVENTARIO";
 
     private static final Set<String> ESTADOS_RECHAZADOS = Set.of(
             "RECHAZADO", "RECHAZADA", "ANULADO", "ANULADA");
@@ -271,6 +276,83 @@ public class ContabilizadorEventosErp {
                         "Depreciación acumulada activo " + codigoActivo + " " + periodo, CERO, valor, null, null, valor, null));
         crearAsiento(evento.empresaId(), fecha, "Contabilización depreciación " + codigoActivo + " " + periodo,
                 TIPO_DEPRECIACION, ORIGEN_DEPRECIACION, evento.depreciacionId(), lineas);
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void contabilizarVentaAprobada(VentaAprobadaEvent evento) {
+        if (evento == null || evento.empresaId() == null || evento.pedidoId() == null) {
+            return;
+        }
+        BigDecimal subtotal = escala(evento.subtotal());
+        BigDecimal impuestos = escala(evento.impuestos());
+        if (subtotal.add(impuestos).signum() == 0) {
+            subtotal = escala(evento.total());
+            impuestos = CERO;
+        }
+        BigDecimal bruto = subtotal.add(impuestos);
+        if (bruto.signum() <= 0) {
+            return;
+        }
+        String numero = texto(evento.numero(), String.valueOf(evento.pedidoId()));
+        String cliente = texto(evento.clienteNombre(), "Cliente " + texto(evento.clienteId(), ""));
+        Long terceroId = terceroId(evento.empresaId(), evento.clienteId());
+        LocalDate fecha = evento.fecha() != null ? evento.fecha() : LocalDate.now();
+        List<SolicitudLineaAsientoDto> lineas = new ArrayList<>();
+        lineas.add(new SolicitudLineaAsientoDto(PlanCuentas.CLIENTES,
+                "Pedido " + numero + " - " + cliente, bruto, CERO, null, terceroId, subtotal, "IVA"));
+        lineas.add(new SolicitudLineaAsientoDto(PlanCuentas.VENTAS,
+                "Venta pedido " + numero, CERO, subtotal, null, null, subtotal, null));
+        if (impuestos.signum() > 0) {
+            lineas.add(new SolicitudLineaAsientoDto(PlanCuentas.IVA_GENERADO,
+                    "IVA pedido " + numero, CERO, impuestos, null, null, subtotal, "IVA"));
+        }
+        crearAsiento(evento.empresaId(), fecha, "Contabilización venta pedido " + numero,
+                TIPO_VENTA, ORIGEN_PEDIDO, evento.pedidoId(), lineas);
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void contabilizarMovimientoInventario(MovimientoInventarioEvent evento) {
+        if (evento == null || evento.empresaId() == null || evento.movimientoId() == null) {
+            return;
+        }
+        BigDecimal valor = valorInventario(evento);
+        if (valor.signum() <= 0) {
+            return;
+        }
+        String tipo = evento.tipoMovimiento() == null ? "" : evento.tipoMovimiento().trim().toUpperCase(Locale.ROOT);
+        String producto = texto(evento.productoId(), String.valueOf(evento.movimientoId()));
+        String detalle = texto(evento.descripcion(), producto);
+        LocalDate fecha = evento.fecha() != null ? evento.fecha() : LocalDate.now();
+        List<SolicitudLineaAsientoDto> lineas;
+        if ("ENTRADA".equals(tipo)) {
+            lineas = List.of(
+                    new SolicitudLineaAsientoDto(PlanCuentas.INVENTARIO,
+                            "Entrada inventario " + detalle, valor, CERO, null, null, valor, null),
+                    new SolicitudLineaAsientoDto(PlanCuentas.COMPRAS,
+                            "Entrada inventario " + detalle, CERO, valor, null, null, valor, null));
+        } else if ("SALIDA".equals(tipo)) {
+            lineas = List.of(
+                    new SolicitudLineaAsientoDto(PlanCuentas.COSTO_VENTAS,
+                            "Salida inventario " + detalle, valor, CERO, null, null, valor, null),
+                    new SolicitudLineaAsientoDto(PlanCuentas.INVENTARIO,
+                            "Salida inventario " + detalle, CERO, valor, null, null, valor, null));
+        } else {
+            return;
+        }
+        crearAsiento(evento.empresaId(), fecha, "Contabilización inventario " + tipo + " " + producto,
+                TIPO_INVENTARIO, ORIGEN_INVENTARIO, evento.movimientoId(), lineas);
+    }
+
+    private static BigDecimal valorInventario(MovimientoInventarioEvent evento) {
+        if (evento.valor() != null) {
+            return escala(evento.valor());
+        }
+        if (evento.cantidad() == null || evento.costoUnitario() == null) {
+            return CERO;
+        }
+        return escala(evento.cantidad().multiply(evento.costoUnitario()));
     }
 
     private void crearAsiento(Long empresaId, LocalDate fecha, String descripcion, String tipoEvento,

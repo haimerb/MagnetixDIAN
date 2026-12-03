@@ -1,5 +1,6 @@
 package com.magnetixdian.application.erp;
 
+import com.magnetixdian.domain.erp.evento.MovimientoInventarioEvent;
 import com.magnetixdian.domain.erp.modelo.EstadoErp;
 import com.magnetixdian.domain.erp.modelo.TipoMovimientoInventario;
 import com.magnetixdian.infrastructure.integracion.erp.persistence.ErpInventarioMovimientoJpa;
@@ -24,10 +25,13 @@ public class ServicioInventario {
 
     private final ErpInventarioMovimientoRepository movimientos;
     private final ErpInventarioSaldoRepository saldos;
+    private final PublicadorEventosErp publicador;
 
-    public ServicioInventario(ErpInventarioMovimientoRepository movimientos, ErpInventarioSaldoRepository saldos) {
+    public ServicioInventario(ErpInventarioMovimientoRepository movimientos, ErpInventarioSaldoRepository saldos,
+                              PublicadorEventosErp publicador) {
         this.movimientos = movimientos;
         this.saldos = saldos;
+        this.publicador = publicador;
     }
 
     public MovimientoInventarioDto registrarMovimiento(Long empresaId, MovimientoInventarioRequestDto request) {
@@ -77,7 +81,14 @@ public class ServicioInventario {
         entidad.setReferenciaId(request.referenciaId());
         entidad.setEstado(EstadoErp.REGISTRADO.name());
         entidad.setObservaciones(request.observaciones());
-        return toDto(movimientos.save(entidad));
+        ErpInventarioMovimientoJpa guardado = movimientos.save(entidad);
+        BigDecimal valor = guardado.getCantidad().multiply(guardado.getCostoUnitario())
+                .setScale(2, RoundingMode.HALF_UP);
+        publicador.publicar(new MovimientoInventarioEvent(empresaId, guardado.getId(), guardado.getTipo(),
+                guardado.getBodega(), guardado.getProductoId(), guardado.getDescripcion(),
+                guardado.getCantidad(), guardado.getCostoUnitario(), valor, guardado.getFecha(),
+                guardado.getReferenciaTipo(), guardado.getReferenciaId(), OffsetDateTime.now()));
+        return toDto(guardado);
     }
 
     @Transactional(readOnly = true)
