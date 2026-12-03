@@ -2506,3 +2506,30 @@ export async function darBajaActivoErp(
   const { data } = await api.post<ActivoErp>(`/empresas/${empresaId}/erp/activos/${activoId}/baja`, solicitud)
   return data
 }
+
+export async function listarRegimenes(empresaId: number) {
+  const { data } = await api.get<RegimenContable[]>(`/empresas/${empresaId}/contabilidad/regimenes`)
+  return data
+}
+
+export async function listarCentrosCosto(empresaId: number) {
+  const { data } = await api.get<CentroCosto[]>(`/empresas/${empresaId}/contabilidad/centros-costo`)
+  return data
+}
+
+export async function listarTerceros(empresaId: number) {
+  const { data } = await api.get<TerceroContable[]>(`/empresas/${empresaId}/contabilidad/terceros`)
+  return data
+}
+
+export async function listarResumenCuentas(empresaId: number, anio?: number) {
+  const sufijo = anio != null ? `?anio=${anio}` : ''
+  const { data } = await api.get<ResumenContableDto[]>(`/empresas/${empresaId}/contabilidad/resumen-cuentas${sufijo}`)
+  return data
+}
+
+export async function listarResumenTerceros(empresaId: number, anio?: number) {
+  const sufijo = anio != null ? `?anio=${anio}` : ''
+  const { data } = await api.get<ResumenContableDto[]>(`/empresas/${empresaId}/contabilidad/resumen-terceros${sufijo}`)
+  return data
+}
