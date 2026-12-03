@@ -323,7 +323,8 @@ class ContabilidadControllerTest {
     void exportarReporteContable() throws Exception {
         when(servicioExportacionReportes.exportar(eq(1L), eq("balance-general"), eq("pdf"),
                 nullable(LocalDate.class), nullable(LocalDate.class), eq(LocalDate.of(2026, 1, 31)),
-                nullable(String.class), nullable(Long.class), nullable(Long.class)))
+                nullable(String.class), nullable(Long.class), nullable(Long.class),
+                nullable(LocalDate.class), nullable(LocalDate.class), nullable(LocalDate.class)))
                 .thenReturn(new byte[]{'%', 'P', 'D', 'F', '-', '1'});
 
         mockMvc.perform(get("/api/empresas/1/contabilidad/reportes/balance-general/export")
@@ -336,6 +337,27 @@ class ContabilidadControllerTest {
                         .string("Content-Disposition", "attachment; filename=\"balance-general-1-2026-01-31.pdf\""))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().bytes(
                         new byte[]{'%', 'P', 'D', 'F', '-', '1'}));
+    }
+
+    @Test
+    void exportarReporteComparativoConFechaAnterior() throws Exception {
+        when(servicioExportacionReportes.exportar(eq(1L), eq("balance-general-comparativo"), eq("xlsx"),
+                nullable(LocalDate.class), nullable(LocalDate.class), eq(LocalDate.of(2026, 1, 31)),
+                nullable(String.class), nullable(Long.class), nullable(Long.class),
+                eq(LocalDate.of(2025, 1, 31)), nullable(LocalDate.class), nullable(LocalDate.class)))
+                .thenReturn(new byte[]{'X', 'L', 'S', 'X'});
+
+        mockMvc.perform(get("/api/empresas/1/contabilidad/reportes/balance-general-comparativo/export")
+                        .param("formato", "xlsx")
+                        .param("fechaCorte", "2026-01-31")
+                        .param("fechaComparativa", "2025-01-31"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Content-Type",
+                                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Content-Disposition",
+                                "attachment; filename=\"balance-general-comparativo-1-2026-01-31.xlsx\""));
     }
 
     @Test

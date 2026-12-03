@@ -1023,6 +1023,47 @@ export type EstadoFinanciero = {
   total: number
 }
 
+export type EstadoFinancieroNiif = {
+  titulo: string
+  fechaCorte: string
+  totalActivo: number
+  totalPasivo: number
+  totalPatrimonio: number
+  totalPasivoPatrimonio: number
+  resultadoEjercicio: number
+  ecuacionCuadra: boolean
+  totalActivoCorriente: number
+  totalActivoNoCorriente: number
+  totalPasivoCorriente: number
+  totalPasivoNoCorriente: number
+  grupos: GrupoEstado[]
+}
+
+export type CuentaComparativa = {
+  codigo: string
+  nombre: string
+  saldoActual: number
+  saldoComparativo: number
+}
+
+export type GrupoEstadoComparativo = {
+  nombre: string
+  cuentas: CuentaComparativa[]
+  totalActual: number
+  totalComparativo: number
+}
+
+export type EstadoFinancieroComparativo = {
+  titulo: string
+  desdeActual: string
+  hastaActual: string
+  desdeComparativo: string
+  hastaComparativo: string
+  grupos: GrupoEstadoComparativo[]
+  totalActual: number
+  totalComparativo: number
+}
+
 export type FlujoEfectivo = {
   fechaDesde: string | null
   fechaHasta: string | null
@@ -1330,6 +1371,9 @@ export type FiltrosReporteContable = {
   fechaDesde?: string
   fechaHasta?: string
   fechaCorte?: string
+  fechaComparativa?: string
+  fechaDesdeComparativa?: string
+  fechaHastaComparativa?: string
   codigoCuenta?: string
   centroCostoId?: number
   terceroId?: number
@@ -1345,7 +1389,10 @@ export type ReporteContableExportable =
   | 'auxiliares'
   | 'balance-comprobacion'
   | 'balance-general'
+  | 'balance-general-niif'
+  | 'balance-general-comparativo'
   | 'estado-resultados'
+  | 'estado-resultados-comparativo'
   | 'flujo-efectivo'
 
 function paramsReporte(filtros: FiltrosReporteContable) {
@@ -1404,6 +1451,44 @@ export async function obtenerEstadoResultados(
   const filtros: FiltrosReporteContable = { fechaDesde, fechaHasta }
   const { data } = await api.get<EstadoFinanciero>(
     `/empresas/${empresaId}/contabilidad/reportes/estado-resultados?${paramsReporte(filtros)}`,
+  )
+  return data
+}
+
+export async function obtenerBalanceGeneralNiif(empresaId: number, fechaCorte: string) {
+  const { data } = await api.get<EstadoFinancieroNiif>(
+    `/empresas/${empresaId}/contabilidad/reportes/balance-general-niif?${paramsReporte({ fechaCorte })}`,
+  )
+  return data
+}
+
+export async function obtenerBalanceGeneralComparativo(
+  empresaId: number,
+  fechaCorte: string,
+  fechaComparativa?: string,
+) {
+  const filtros: FiltrosReporteContable = { fechaCorte, fechaComparativa }
+  const { data } = await api.get<EstadoFinancieroComparativo>(
+    `/empresas/${empresaId}/contabilidad/reportes/balance-general-comparativo?${paramsReporte(filtros)}`,
+  )
+  return data
+}
+
+export async function obtenerEstadoResultadosComparativo(
+  empresaId: number,
+  fechaDesde: string,
+  fechaHasta: string,
+  fechaDesdeComparativa?: string,
+  fechaHastaComparativa?: string,
+) {
+  const filtros: FiltrosReporteContable = {
+    fechaDesde,
+    fechaHasta,
+    fechaDesdeComparativa,
+    fechaHastaComparativa,
+  }
+  const { data } = await api.get<EstadoFinancieroComparativo>(
+    `/empresas/${empresaId}/contabilidad/reportes/estado-resultados-comparativo?${paramsReporte(filtros)}`,
   )
   return data
 }
