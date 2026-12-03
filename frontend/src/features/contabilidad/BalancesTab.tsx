@@ -7,19 +7,26 @@ import Grid from '@mui/material/Grid2'
 import InputLabel from '@mui/material/InputLabel'
 import MenuItem from '@mui/material/MenuItem'
 import Select from '@mui/material/Select'
+import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import BalanceOutlinedIcon from '@mui/icons-material/BalanceOutlined'
+import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined'
 import {
+  exportarReporteContable,
   obtenerBalanceComprobacion,
   obtenerBalanceGeneral,
   obtenerEstadoResultados,
   obtenerFlujoEfectivo,
   type BalanceComprobacion,
   type EstadoFinanciero,
+  type FiltrosReporteContable,
   type FlujoEfectivo,
+  type FormatoExportacionContable,
+  type ReporteContableExportable,
 } from '../../api/client'
 import SectionCard from '../../components/ui/SectionCard'
 import StatCard from '../../components/ui/StatCard'
+import { descargarBlob } from '../../utils/descargarArchivo'
 import { money } from '../facturacion/calculos'
 import TablaDatos, { type ColumnaTabla, type FilaTabla } from './TablaDatos'
 
@@ -29,6 +36,13 @@ type BalancesTabProps = {
 }
 
 type TipoBalance = 'comprobacion' | 'general' | 'resultados' | 'flujo'
+
+const REPORTE_POR_TIPO: Record<TipoBalance, ReporteContableExportable> = {
+  comprobacion: 'balance-comprobacion',
+  general: 'balance-general',
+  resultados: 'estado-resultados',
+  flujo: 'flujo-efectivo',
+}
 
 const COLUMNAS_SALDOS: ColumnaTabla[] = [
   { id: 'grupo', label: 'Grupo' },
@@ -63,6 +77,34 @@ export default function BalancesTab({ empresaId, cargandoEmpresa }: BalancesTabP
   const [flujo, setFlujo] = useState<FlujoEfectivo | null>(null)
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [exportando, setExportando] = useState<FormatoExportacionContable | null>(null)
+  const [errorExportacion, setErrorExportacion] = useState<string | null>(null)
+
+  const exportar = useCallback(
+    async (formato: FormatoExportacionContable) => {
+      if (empresaId == null) return
+      setExportando(formato)
+      setErrorExportacion(null)
+      const filtros: FiltrosReporteContable = {}
+      if (tipo === 'general') {
+        if (fechaHasta) filtros.fechaCorte = fechaHasta
+      } else {
+        if (fechaDesde) filtros.fechaDesde = fechaDesde
+        if (fechaHasta) filtros.fechaHasta = fechaHasta
+      }
+      const fechaArchivo = fechaHasta || fechaDesde || hoy()
+      try {
+        const reporte = REPORTE_POR_TIPO[tipo]
+        const blob = await exportarReporteContable(empresaId, reporte, formato, filtros)
+        descargarBlob(blob, `${reporte}-${fechaArchivo}.${formato}`)
+      } catch {
+        setErrorExportacion('No se pudo exportar el reporte.')
+      } finally {
+        setExportando(null)
+      }
+    },
+    [empresaId, fechaDesde, fechaHasta, tipo],
+  )
 
   const consultar = useCallback(async () => {
     if (empresaId == null) {
@@ -140,9 +182,10 @@ export default function BalancesTab({ empresaId, cargandoEmpresa }: BalancesTabP
   return (
     <Box component="section" sx={{ display: 'grid', gap: 3 }}>
       {error && <Alert severity="error">{error}</Alert>}
+      {errorExportacion && <Alert severity="error">{errorExportacion}</Alert>}
       <SectionCard title="Filtros" subtitle="Tipo de reporte y periodo">
         <Grid container spacing={2}>
-          <Grid size={{ xs: 12, md: 4 }}>
+          <Grid size={{ xs: 12, md: 3 }}>
             <FormControl fullWidth size="small">
               <InputLabel id="tipo-balance-label">Reporte</InputLabel>
               <Select
@@ -158,7 +201,7 @@ export default function BalancesTab({ empresaId, cargandoEmpresa }: BalancesTabP
             </FormControl>
           </Grid>
           {tipo !== 'general' && (
-            <Grid size={{ xs: 12, md: 3 }}>
+            <Grid size={{ xs: 12, md: 2 }}>
               <TextField
                 fullWidth
                 size="small"
@@ -170,7 +213,7 @@ export default function BalancesTab({ empresaId, cargandoEmpresa }: BalancesTabP
               />
             </Grid>
           )}
-          <Grid size={{ xs: 12, md: 3 }}>
+          <Grid size={{ xs: 12, md: 2 }}>
             <TextField
               fullWidth
               size="small"
@@ -181,10 +224,30 @@ export default function BalancesTab({ empresaId, cargandoEmpresa }: BalancesTabP
               onChange={(event) => setFechaHasta(event.target.value)}
             />
           </Grid>
-          <Grid size={{ xs: 12, md: 2 }}>
-            <Button fullWidth variant="contained" onClick={consultar} disabled={empresaId == null}>
-              Consultar
-            </Button>
+          <Grid size={{ xs: 12, md: 5 }}>
+            <Stack direction="row" spacing={1}>
+              <Button fullWidth variant="contained" onClick={consultar} disabled={empresaId == null}>
+                Consultar
+              </Button>
+              <Button
+                fullWidth
+                variant="outlined"
+                startIcon={<FileDownloadOutlinedIcon />}
+                onClick={() => exportar('xlsx')}
+                disabled={empresaId == null || exportando !== null}
+              >
+                Excel
+              </Button>
+              <Button
+                fullWidth
+                variant="outlined"
+                startIcon={<FileDownloadOutlinedIcon />}
+                onClick={() => exportar('pdf')}
+                disabled={empresaId == null || exportando !== null}
+              >
+                PDF
+              </Button>
+            </Stack>
           </Grid>
         </Grid>
       </SectionCard>

@@ -5,6 +5,7 @@ import com.magnetixdian.application.ServicioAsientosPendientes;
 import com.magnetixdian.application.ServicioCentrosCosto;
 import com.magnetixdian.application.ServicioConciliacion;
 import com.magnetixdian.application.ServicioContabilizacion;
+import com.magnetixdian.application.ServicioExportacionReportes;
 import com.magnetixdian.application.ServicioPeriodos;
 import com.magnetixdian.application.ServicioPlanCuentas;
 import com.magnetixdian.application.ServicioReportesContables;
@@ -34,6 +35,8 @@ import com.magnetixdian.interfaces.dto.TerceroContableDto;
 import com.magnetixdian.security.AutorizacionEmpresa;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -57,6 +60,7 @@ public class ContabilidadController {
     private final ServicioConciliacion servicioConciliacion;
     private final ServicioAsientos servicioAsientos;
     private final ServicioReportesContables servicioReportes;
+    private final ServicioExportacionReportes servicioExportacionReportes;
     private final AutorizacionEmpresa autorizacion;
     private ServicioPlanCuentas servicioPlanCuentas;
     private ServicioPeriodos servicioPeriodos;
@@ -68,11 +72,13 @@ public class ContabilidadController {
                                   ServicioConciliacion servicioConciliacion,
                                   ServicioAsientos servicioAsientos,
                                   ServicioReportesContables servicioReportes,
+                                  ServicioExportacionReportes servicioExportacionReportes,
                                   AutorizacionEmpresa autorizacion) {
         this.servicioContabilizacion = servicioContabilizacion;
         this.servicioConciliacion = servicioConciliacion;
         this.servicioAsientos = servicioAsientos;
         this.servicioReportes = servicioReportes;
+        this.servicioExportacionReportes = servicioExportacionReportes;
         this.autorizacion = autorizacion;
     }
 
@@ -340,6 +346,37 @@ public class ContabilidadController {
             Authentication authentication) {
         autorizacion.verificar(empresaId, authentication);
         return ResponseEntity.ok(servicioReportes.flujoEfectivo(empresaId, fechaDesde, fechaHasta));
+    }
+
+    @GetMapping("/reportes/{reporte}/export")
+    public ResponseEntity<byte[]> exportarReporte(
+            @PathVariable Long empresaId,
+            @PathVariable String reporte,
+            @RequestParam(defaultValue = "xlsx") String formato,
+            @RequestParam(value = "fechaDesde", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaDesde,
+            @RequestParam(value = "fechaHasta", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaHasta,
+            @RequestParam(value = "fechaCorte", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaCorte,
+            @RequestParam(value = "codigoCuenta", required = false) String codigoCuenta,
+            @RequestParam(value = "centroCostoId", required = false) Long centroCostoId,
+            @RequestParam(value = "terceroId", required = false) Long terceroId,
+            Authentication authentication) {
+        autorizacion.verificar(empresaId, authentication);
+        byte[] archivo = servicioExportacionReportes.exportar(empresaId, reporte, formato, fechaDesde,
+                fechaHasta, fechaCorte, codigoCuenta, centroCostoId, terceroId);
+        String formatoNormalizado = formato == null ? "xlsx" : formato.trim().toLowerCase();
+        String ext = "pdf".equals(formatoNormalizado) ? "pdf" : "xlsx";
+        String mediaType = "pdf".equals(ext)
+                ? MediaType.APPLICATION_PDF_VALUE
+                : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+        LocalDate fechaNombre = fechaHasta != null ? fechaHasta : (fechaCorte != null ? fechaCorte : LocalDate.now());
+        String nombre = reporte + "-" + empresaId + "-" + fechaNombre + "." + ext;
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + nombre + "\"")
+                .header(HttpHeaders.CONTENT_TYPE, mediaType)
+                .body(archivo);
     }
 
     @PostMapping("/conciliacion")
