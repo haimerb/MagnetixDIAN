@@ -1329,12 +1329,24 @@ export async function conciliarContabilidad(empresaId: number, filtros: FiltrosC
 export type FiltrosReporteContable = {
   fechaDesde?: string
   fechaHasta?: string
+  fechaCorte?: string
   codigoCuenta?: string
   centroCostoId?: number
   terceroId?: number
   pagina?: number
   tamano?: number
 }
+
+export type FormatoExportacionContable = 'xlsx' | 'pdf'
+
+export type ReporteContableExportable =
+  | 'libro-diario'
+  | 'libro-mayor'
+  | 'auxiliares'
+  | 'balance-comprobacion'
+  | 'balance-general'
+  | 'estado-resultados'
+  | 'flujo-efectivo'
 
 function paramsReporte(filtros: FiltrosReporteContable) {
   const params = new URLSearchParams()
@@ -1400,6 +1412,19 @@ export async function obtenerFlujoEfectivo(empresaId: number, fechaDesde: string
   const filtros: FiltrosReporteContable = { fechaDesde, fechaHasta }
   const { data } = await api.get<FlujoEfectivo>(
     `/empresas/${empresaId}/contabilidad/reportes/flujo-efectivo?${paramsReporte(filtros)}`,
+  )
+  return data
+}
+
+export async function exportarReporteContable(
+  empresaId: number,
+  reporte: ReporteContableExportable,
+  formato: FormatoExportacionContable,
+  filtros: FiltrosReporteContable = {},
+): Promise<Blob> {
+  const { data } = await api.get<Blob>(
+    `/empresas/${empresaId}/contabilidad/reportes/${reporte}/export`,
+    { params: { formato, ...filtros }, responseType: 'blob' },
   )
   return data
 }
