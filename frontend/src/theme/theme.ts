@@ -1,20 +1,12 @@
 import { createTheme, type Theme } from '@mui/material/styles'
 import type { Branding } from '../api/client'
+import { textoContraste } from './wcag'
 
 export type ThemeMode = 'light' | 'dark'
 
 function colorValido(valor: string | null | undefined): string | null {
   if (!valor) return null
   return /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(valor.trim()) ? valor.trim() : null
-}
-
-function contraste(color: string): string {
-  const hex = color.replace('#', '')
-  const completo = hex.length === 3 ? hex.split('').map((c) => c + c).join('') : hex
-  const rojo = parseInt(completo.slice(0, 2), 16)
-  const verde = parseInt(completo.slice(2, 4), 16)
-  const azul = parseInt(completo.slice(4, 6), 16)
-  return (rojo * 299 + verde * 587 + azul * 114) / 1000 > 150 ? '#0F1D1B' : '#ffffff'
 }
 
 export function createAppTheme(mode: ThemeMode, branding?: Branding | null): Theme {
@@ -37,20 +29,20 @@ export function createAppTheme(mode: ThemeMode, branding?: Branding | null): The
       ...(oscuro
         ? {
             primary: { main: '#4FB3A8', light: '#79C9C0', dark: '#2E8B82', contrastText: '#06201D' },
-            success: { main: '#4FA377', light: '#77BC95', dark: '#1F7A4D' },
-            error: { main: '#E07A6E', light: '#EE948A', dark: '#B73327' },
-            warning: { main: '#D19B4A', light: '#E0B673', dark: '#B7791F' },
-            info: { main: '#5A8CCB', light: '#84A9D9', dark: '#2563A8' },
+            success: { main: '#4FA377', light: '#77BC95', dark: '#1F7A4D', contrastText: '#0F1D1B' },
+            error: { main: '#E07A6E', light: '#EE948A', dark: '#B73327', contrastText: '#0F1D1B' },
+            warning: { main: '#D19B4A', light: '#E0B673', dark: '#B7791F', contrastText: '#0F1D1B' },
+            info: { main: '#6E9DDA', light: '#84A9D9', dark: '#2563A8', contrastText: '#0F1D1B' },
             text: { primary: '#E6EFEC', secondary: '#9FB3AE', disabled: '#6B7C78' },
             background: { default: '#0C1614', paper: '#13201D' },
             divider: borde,
           }
         : {
             primary: { main: '#0E5C55', light: '#2E8B82', dark: '#093F3A', contrastText: '#ffffff' },
-            success: { main: '#1F7A4D', light: '#4FA377', dark: '#155435' },
-            error: { main: '#B73327', light: '#D86A5E', dark: '#8F281D' },
-            warning: { main: '#8A5A15', light: '#B7791F', dark: '#6F450D' },
-            info: { main: '#2563A8', light: '#5A8CCB', dark: '#1A477A' },
+            success: { main: '#1F7A4D', light: '#4FA377', dark: '#155435', contrastText: '#ffffff' },
+            error: { main: '#B73327', light: '#D86A5E', dark: '#8F281D', contrastText: '#ffffff' },
+            warning: { main: '#8A5A15', light: '#B7791F', dark: '#6F450D', contrastText: '#ffffff' },
+            info: { main: '#2563A8', light: '#5A8CCB', dark: '#1A477A', contrastText: '#ffffff' },
             text: { primary: '#0F1D1B', secondary: '#4C5D5A', disabled: '#93A29F' },
             background: { default: '#F1F5F4', paper: '#ffffff' },
             divider: borde,
@@ -61,7 +53,7 @@ export function createAppTheme(mode: ThemeMode, branding?: Branding | null): The
       amber: oscuro
         ? { main: '#E0A24E', light: '#EBB05F', dark: '#C58A32', contrastText: '#1a1a1a' }
         : { main: '#D98A2B', light: '#EBB05F', dark: '#8A5312', contrastText: '#1a1a1a' },
-      clay: { main: '#C05746', light: '#D67F70', dark: '#8F3E31', contrastText: '#ffffff' },
+      clay: { main: '#B85141', light: '#D67F70', dark: '#8F3E31', contrastText: '#ffffff' },
       hero: { main: '#0E5C55', light: '#145F57', dark: '#06201D', contrastText: '#ffffff' },
       ...(primaryMain
         ? {
@@ -69,7 +61,7 @@ export function createAppTheme(mode: ThemeMode, branding?: Branding | null): The
               main: primaryMain,
               light: primaryMain,
               dark: primaryMain,
-              contrastText: contraste(primaryMain),
+              contrastText: textoContraste(primaryMain),
             },
           }
         : {}),
@@ -79,13 +71,13 @@ export function createAppTheme(mode: ThemeMode, branding?: Branding | null): The
               main: accentMain,
               light: accentMain,
               dark: accentMain,
-              contrastText: contraste(accentMain),
+              contrastText: textoContraste(accentMain),
             },
             amber: {
               main: accentMain,
               light: accentMain,
               dark: accentMain,
-              contrastText: contraste(accentMain),
+              contrastText: textoContraste(accentMain),
             },
           }
         : {}),

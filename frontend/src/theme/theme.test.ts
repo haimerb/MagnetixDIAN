@@ -1,37 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import theme, { createAppTheme } from './theme'
+import type { Branding } from '../api/client'
+import theme, { createAppTheme, type ThemeMode } from './theme'
+import { contraste, mezclar } from './wcag'
 
-function rgb(color: string): [number, number, number] {
-  const hex = color.replace('#', '')
-  const completo = hex.length === 3 ? hex.split('').map((c) => c + c).join('') : hex
-  return [
-    parseInt(completo.slice(0, 2), 16),
-    parseInt(completo.slice(2, 4), 16),
-    parseInt(completo.slice(4, 6), 16),
-  ]
-}
-
-function luminancia(color: string): number {
-  const [r, g, b] = rgb(color).map((valor) => {
-    const canal = valor / 255
-    return canal <= 0.03928 ? canal / 12.92 : ((canal + 0.055) / 1.055) ** 2.4
-  })
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b
-}
-
-function contraste(a: string, b: string): number {
-  const l1 = luminancia(a)
-  const l2 = luminancia(b)
-  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)
-}
-
-function mezclar(frente: string, fondo: string, alfa: number): string {
-  const f = rgb(frente)
-  const b = rgb(fondo)
-  return `#${f
-    .map((valor, indice) => Math.round(valor * alfa + b[indice] * (1 - alfa)).toString(16).padStart(2, '0'))
-    .join('')}`
-}
+const MIN_AA = 4.5
+const MODOS: ThemeMode[] = ['light', 'dark']
+const COLORES = ['primary', 'secondary', 'success', 'error', 'warning', 'info'] as const
 
 describe('theme', () => {
   it('define los colores de marca (petroleo y ambar)', () => {
@@ -53,9 +27,9 @@ describe('theme', () => {
   })
 
   it('cumple contraste AA en textos de estado y acentos sobre fondos claros', () => {
-    expect(contraste(theme.palette.secondary.dark, theme.palette.background.default)).toBeGreaterThanOrEqual(4.5)
-    expect(contraste(theme.palette.warning.main, theme.palette.background.default)).toBeGreaterThanOrEqual(4.5)
-    expect(contraste(theme.palette.error.main, theme.palette.background.default)).toBeGreaterThanOrEqual(4.5)
+    expect(contraste(theme.palette.secondary.dark, theme.palette.background.default)).toBeGreaterThanOrEqual(MIN_AA)
+    expect(contraste(theme.palette.warning.main, theme.palette.background.default)).toBeGreaterThanOrEqual(MIN_AA)
+    expect(contraste(theme.palette.error.main, theme.palette.background.default)).toBeGreaterThanOrEqual(MIN_AA)
   })
 
   it('cumple contraste AA en chips de advertencia y error', () => {
@@ -63,17 +37,45 @@ describe('theme', () => {
     const oscuro = createAppTheme('dark').palette
     expect(
       contraste(claro.warning.main, mezclar(claro.warning.main, claro.background.paper, 0.12)),
-    ).toBeGreaterThanOrEqual(4.5)
+    ).toBeGreaterThanOrEqual(MIN_AA)
     expect(
       contraste(claro.error.main, mezclar(claro.error.main, claro.background.paper, 0.12)),
-    ).toBeGreaterThanOrEqual(4.5)
+    ).toBeGreaterThanOrEqual(MIN_AA)
     expect(
       contraste(oscuro.error.main, mezclar(oscuro.error.main, oscuro.background.paper, 0.12)),
-    ).toBeGreaterThanOrEqual(4.5)
+    ).toBeGreaterThanOrEqual(MIN_AA)
   })
 
   it('mantiene legible el texto blanco sobre el hero', () => {
-    expect(contraste(theme.palette.common.white, theme.palette.hero.main)).toBeGreaterThanOrEqual(4.5)
-    expect(contraste(theme.palette.common.white, theme.palette.hero.dark)).toBeGreaterThanOrEqual(4.5)
+    expect(contraste(theme.palette.common.white, theme.palette.hero.main)).toBeGreaterThanOrEqual(MIN_AA)
+    expect(contraste(theme.palette.common.white, theme.palette.hero.dark)).toBeGreaterThanOrEqual(MIN_AA)
+  })
+
+  describe.each(MODOS)('tokens WCAG AA en modo %s', (modo) => {
+    const paleta = createAppTheme(modo).palette
+
+    it('mantiene texto principal y secundario sobre ambos fondos', () => {
+      for (const fondo of [paleta.background.default, paleta.background.paper]) {
+        expect(contraste(paleta.text.primary, fondo)).toBeGreaterThanOrEqual(MIN_AA)
+        expect(contraste(paleta.text.secondary, fondo)).toBeGreaterThanOrEqual(MIN_AA)
+      }
+    })
+
+    it.each(COLORES)('mantiene texto AA sobre el color %s', (color) => {
+      expect(contraste(paleta[color].contrastText, paleta[color].main)).toBeGreaterThanOrEqual(MIN_AA)
+    })
+
+    it('mantiene texto AA sobre clay', () => {
+      expect(contraste(paleta.clay.contrastText, paleta.clay.main)).toBeGreaterThanOrEqual(MIN_AA)
+    })
+  })
+
+  it('elige texto AA para colores de marca personalizados', () => {
+    for (const color of ['#999999', '#0E5C55', '#D98A2B']) {
+      const branding = { primaryColor: color, accentColor: color } as Branding
+      const personalizado = createAppTheme('light', branding)
+      expect(contraste(personalizado.palette.primary.contrastText, color)).toBeGreaterThanOrEqual(MIN_AA)
+      expect(contraste(personalizado.palette.secondary.contrastText, color)).toBeGreaterThanOrEqual(MIN_AA)
+    }
   })
 })
