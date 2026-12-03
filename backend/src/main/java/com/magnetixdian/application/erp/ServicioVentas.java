@@ -1,5 +1,6 @@
 package com.magnetixdian.application.erp;
 
+import com.magnetixdian.domain.erp.evento.VentaAprobadaEvent;
 import com.magnetixdian.domain.erp.modelo.EstadoErp;
 import com.magnetixdian.infrastructure.integracion.erp.persistence.ErpOrdenVentaJpa;
 import com.magnetixdian.infrastructure.integracion.erp.persistence.ErpOrdenVentaRepository;
@@ -14,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.List;
 
 @Service
@@ -22,10 +24,13 @@ public class ServicioVentas {
 
     private final ErpOrdenVentaRepository ordenes;
     private final ErpPedidoRepository pedidos;
+    private final PublicadorEventosErp publicador;
 
-    public ServicioVentas(ErpOrdenVentaRepository ordenes, ErpPedidoRepository pedidos) {
+    public ServicioVentas(ErpOrdenVentaRepository ordenes, ErpPedidoRepository pedidos,
+                          PublicadorEventosErp publicador) {
         this.ordenes = ordenes;
         this.pedidos = pedidos;
+        this.publicador = publicador;
     }
 
     public OrdenVentaDto crearOrden(Long empresaId, OrdenVentaRequestDto r) {
@@ -83,7 +88,12 @@ public class ServicioVentas {
             return toDto(p);
         }
         p.setEstado(EstadoErp.APROBADO.name());
-        return toDto(pedidos.save(p));
+        ErpPedidoJpa guardado = pedidos.save(p);
+        publicador.publicar(new VentaAprobadaEvent(empresaId, guardado.getId(), guardado.getOrdenVentaId(),
+                guardado.getNumero(), guardado.getClienteId(), guardado.getClienteNombre(),
+                guardado.getFecha(), guardado.getSubtotal(), guardado.getImpuestos(), guardado.getTotal(),
+                OffsetDateTime.now()));
+        return toDto(guardado);
     }
 
     public PedidoDto vincularFacturaDian(Long empresaId, Long pedidoId, String facturaDianId) {
