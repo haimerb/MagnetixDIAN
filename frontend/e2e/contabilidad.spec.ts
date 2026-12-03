@@ -284,6 +284,66 @@ test.describe('Contabilidad', () => {
     await expect(page.getByText('XML válido contra XSD local.')).toBeVisible()
   })
 
+  test('muestra onboarding y KPIs reales en el panel principal', async ({ page }) => {
+    await page.route('**/api/empresas/1/contabilidad/asientos*', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([ASIENTO]) }),
+    )
+    await page.route('**/api/empresas/1/contabilidad/periodos*', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([
+          {
+            id: 1,
+            empresaId: 1,
+            nombre: '2026-01',
+            fechaInicio: '2026-01-01',
+            fechaFin: '2026-01-31',
+            estado: 'ABIERTO',
+          },
+        ]),
+      }),
+    )
+    await page.route('**/api/empresas/1/contabilidad/puc*', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([{ id: 1 }, { id: 2 }]),
+      }),
+    )
+    await page.route('**/api/empresas/1/impuestos/tarifas*', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([
+          {
+            id: 1,
+            impuestoCodigo: 'IVA',
+            nombre: 'Impuesto sobre las ventas',
+            anio: new Date().getFullYear(),
+            conceptoCodigo: 'TARIFA_GENERAL',
+            porcentaje: 19,
+            baseMinUvt: 0,
+            baseMaxUvt: 0,
+            activo: true,
+          },
+        ]),
+      }),
+    )
+
+    await loginAdmin(page)
+    await page.goto('/app')
+
+    await expect(page.getByRole('heading', { name: 'Panel Principal' })).toBeVisible()
+    await expect(page.getByText('4 de 4 completados')).toBeVisible()
+    await expect(page.getByText('Onboarding completo. La empresa está lista para operar su contabilidad.')).toBeVisible()
+    await expect(page.getByText('Plan de Cuentas', { exact: true })).toBeVisible()
+
+    await page.getByRole('link', { name: 'Revisar' }).first().click()
+    await expect(page).toHaveURL(/tab=puc/)
+    await expect(page.getByRole('heading', { name: 'Plan único de cuentas', level: 1 })).toBeVisible()
+  })
+
   test('muestra tarifas y causaciones de impuestos', async ({ page }) => {
     await page.route('**/api/empresas/1/impuestos/tarifas*', (route) =>
       route.fulfill({
