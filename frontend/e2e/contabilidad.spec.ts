@@ -337,7 +337,7 @@ test.describe('Contabilidad', () => {
     await expect(page.getByRole('heading', { name: 'Panel Principal' })).toBeVisible()
     await expect(page.getByText('4 de 4 completados')).toBeVisible()
     await expect(page.getByText('Onboarding completo. La empresa está lista para operar su contabilidad.')).toBeVisible()
-    await expect(page.getByText('Plan de Cuentas')).toBeVisible()
+    await expect(page.getByText('Plan de Cuentas', { exact: true })).toBeVisible()
 
     await page.getByRole('link', { name: 'Revisar' }).first().click()
     await expect(page).toHaveURL(/tab=puc/)
