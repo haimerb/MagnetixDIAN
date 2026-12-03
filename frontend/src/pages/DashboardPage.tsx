@@ -49,9 +49,42 @@ const ACCESOS_PRINCIPALES = [
   },
 ]
 
+const ACCESOS_PRINCIPALES = [
+  {
+    to: '/app/facturacion/nueva',
+    etiqueta: 'Facturar',
+    descripcion: 'Emita una factura electrónica desde cero.',
+    icono: <ReceiptLongOutlinedIcon />,
+  },
+  {
+    to: '/app/contabilidad?tab=asientos',
+    etiqueta: 'Asientos',
+    descripcion: 'Revise y registre movimientos contables.',
+    icono: <AccountBalanceOutlinedIcon />,
+  },
+  {
+    to: '/app/contabilidad?tab=periodos',
+    etiqueta: 'Periodos',
+    descripcion: 'Abra, cierre y audite periodos contables.',
+    icono: <CheckCircleOutlineIcon />,
+  },
+  {
+    to: '/app/contabilidad?tab=exogena',
+    etiqueta: 'Exógena',
+    descripcion: 'Genere y valide la información exógena.',
+    icono: <DescriptionOutlinedIcon />,
+  },
+]
+
+const ONBOARDING_CHECKLIST = [
+  { id: 1, titulo: 'Plan de Cuentas creado', descripcion: 'Tiene ${cuentasPuc} cuentas PUC', completado: cuentasPuc > 0, icono: <FileTextOutlinedIcon /> },
+  { id: 2, titulo: 'Periodo contable creado', descripcion: '${periodosAbiertos} periodos abiertos de ${periodosAbiertos + periodosCerrados}', completado: periodosAbiertos > 0, icono: <CalendarOutlinedIcon /> },
+  { id: 3, titulo: 'Primer asiento contabilizado', descripcion: '${asientos} asientos registrados', completado: asientos > 0, icono: <LayoutOutlinedIcon /> },
+]
+
 const MODULOS_CONTABLES = [
   { to: '/app/contabilidad?tab=asientos', etiqueta: 'Asientos' },
-  { to: '/app/contabilidad?tab=puc', etiqueta: 'PUC' },
+  { to: '/app/contabilidad?tab=puc', etiqueta: 'Plan de Cuentas' },
   { to: '/app/contabilidad?tab=periodos', etiqueta: 'Periodos' },
   { to: '/app/contabilidad?tab=activos', etiqueta: 'Activos fijos' },
   { to: '/app/contabilidad?tab=exogena', etiqueta: 'Exógena' },
@@ -115,9 +148,10 @@ export default function DashboardPage() {
       if (asientosRes.status === 'rejected' || periodosRes.status === 'rejected' || pucRes.status === 'rejected') {
         setErrorContabilidad('No se pudieron cargar los indicadores contables.')
       }
-      setCargandoContabilidad(false)
     })
-  }, [empresaId, recarga])
+      .catch(() => setErrorContabilidad('No se pudieron cargar los indicadores contables.'))
+      .finally(() => setCargandoContabilidad(false))
+  }, [empresaId, recarga, asientos, periodosAbiertos, cuentasPuc])
 
   const valorMetrica = (valor: number, cargandoValor: boolean) =>
     cargandoValor ? <Skeleton variant="text" width={64} height={44} /> : error ? '—' : valor
@@ -171,7 +205,6 @@ export default function DashboardPage() {
       </SectionCard>
 
       <Grid container spacing={2}>
-        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <StatCard
             label="Asientos contables"
             value={valorMetrica(asientos, cargandoContabilidad)}
@@ -207,12 +240,16 @@ UC"
       </Grid>
 
       {!cargandoEmpresa && empresaId == null && (
-        <Alert severity="warning">
-          No tiene una empresa asignada. Contacte al administrador para vincular su cuenta a una empresa.
-        </Alert>
+        <p>No tiene una empresa asignada. Contacte al administrador para vincular su cuenta a una empresa.</p>
       )}
 
       {errorContabilidad && (
+        <Alert severity="error">
+          {errorContabilidad}
+        </Alert>
+      )}
+
+      {error && (
         <Alert
           severity="error"
           action={
@@ -221,7 +258,7 @@ UC"
             </Button>
           }
         >
-          {errorContabilidad}
+          {error}
         </Alert>
       )}
 
