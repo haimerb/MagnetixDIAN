@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './features/auth/AuthProvider'
+import { EmpresaActivaProvider } from './features/auth/EmpresaActivaProvider'
 import { useAuth } from './features/auth/useAuth'
 import AppLayout from './components/layout/AppLayout'
 import GlobalProgress from './components/layout/GlobalProgress'
@@ -71,7 +72,9 @@ export default function App() {
               path="/app"
               element={
                 <RequiereAuth>
-                  <AppLayout />
+                  <EmpresaActivaProvider>
+                    <AppLayout />
+                  </EmpresaActivaProvider>
                 </RequiereAuth>
               }
             >
