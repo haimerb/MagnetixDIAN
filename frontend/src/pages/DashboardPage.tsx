@@ -10,7 +10,7 @@ export default function DashboardPage() {
   return (
     <Grid container spacing={2}>
       {MODULOS_CONTABLES.map((modulo) => (
-        <Grid key={modulo.key} component="div" xs={12} md={3}>
+        <Grid key={modulo.key}xs={12} md={3}>
           <div style={{
             padding: 2,
             borderRadius: 2,
