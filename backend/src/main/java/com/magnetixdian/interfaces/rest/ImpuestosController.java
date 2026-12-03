@@ -12,6 +12,8 @@ import com.magnetixdian.interfaces.dto.CausacionImpuestoDto;
 import com.magnetixdian.interfaces.dto.CertificadoImpuestoDto;
 import com.magnetixdian.interfaces.dto.DeclaracionAsientoDto;
 import com.magnetixdian.interfaces.dto.DeclaracionImpuestoDto;
+import com.magnetixdian.interfaces.dto.DeclaracionPdfDto;
+import com.magnetixdian.interfaces.dto.DeclaracionXmlDto;
 import com.magnetixdian.interfaces.dto.PagoImpuestoDto;
 import com.magnetixdian.interfaces.dto.ResponsabilidadFiscalDto;
 import com.magnetixdian.interfaces.dto.ResultadoCalculoImpuestoDto;
@@ -233,6 +235,24 @@ public class ImpuestosController {
             Authentication authentication) {
         autorizacion.verificar(empresaId, authentication);
         return ResponseEntity.ok(servicioDeclaraciones.marcarPresentada(empresaId, declaracionId));
+    }
+
+    @GetMapping("/declaraciones/{declaracionId}/xml")
+    public ResponseEntity<DeclaracionXmlDto> generarXmlDeclaracion(
+            @PathVariable Long empresaId,
+            @PathVariable Long declaracionId,
+            Authentication authentication) {
+        autorizacion.verificar(empresaId, authentication);
+        return ResponseEntity.ok(servicioDeclaraciones.generarXml(empresaId, declaracionId));
+    }
+
+    @GetMapping("/declaraciones/{declaracionId}/pdf")
+    public ResponseEntity<DeclaracionPdfDto> generarPdfDeclaracion(
+            @PathVariable Long empresaId,
+            @PathVariable Long declaracionId,
+            Authentication authentication) {
+        autorizacion.verificar(empresaId, authentication);
+        return ResponseEntity.ok(servicioDeclaraciones.generarPdf(empresaId, declaracionId));
     }
 
     @GetMapping("/calendario")

@@ -18,8 +18,9 @@ public interface ImpuestoPagoRepository extends JpaRepository<ImpuestoPagoJpa, L
             from impuesto_pago p
             join impuesto_causacion c on c.id = p.causacion_id
             where p.empresa_id = :empresaId
+              and c.empresa_id = :empresaId
               and c.impuesto_codigo = :impuestoCodigo
-              and c.fecha between :desde and :hasta
+              and p.fecha between :desde and :hasta
             """, nativeQuery = true)
     BigDecimal sumarPorEmpresaImpuestoPeriodo(@Param("empresaId") Long empresaId,
                                               @Param("impuestoCodigo") String impuestoCodigo,

@@ -151,7 +151,7 @@ test.describe('Contabilidad', () => {
     )
 
     await loginAdmin(page)
-    await page.getByRole('button', { name: 'Contabilidad' }).click()
+    await page.getByRole('button', { name: 'Contabilidad', exact: true }).click()
     await expect(page).toHaveURL(/\/app\/contabilidad(?:\?.*)?$/)
     await expect(page.getByRole('heading', { name: 'Asientos contables' })).toBeVisible()
     await expect(page.getByRole('tab', { name: 'Exógena' })).toBeVisible()
@@ -199,10 +199,13 @@ test.describe('Contabilidad', () => {
     await loginAdmin(page)
     await page.goto('/app/contabilidad?tab=puc')
     await expect(page.getByRole('heading', { name: 'Plan único de cuentas', exact: true, level: 1 })).toBeVisible()
-    await expect(page.getByText('Catálogo sin consulta pública')).toBeVisible()
+    await expect(page.getByText('Sin cuentas')).toBeVisible()
+    await expect(page.getByText('No hay cuentas para la empresa activa.')).toBeVisible()
 
     await page.getByRole('tab', { name: 'Periodos' }).click()
     await expect(page.getByRole('heading', { name: 'Periodos contables', exact: true, level: 1 })).toBeVisible()
+    await expect(page.getByText('Sin periodos contables')).toBeVisible()
+    await expect(page.getByText('Cree el primer periodo para comenzar a contabilizar.')).toBeVisible()
   })
 
   test('lista activos fijos y depreciaciones en la pestaña de contabilidad', async ({ page }) => {
