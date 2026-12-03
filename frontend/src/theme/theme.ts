@@ -38,7 +38,7 @@ export function createAppTheme(mode: ThemeMode, branding?: Branding | null): The
         ? {
             primary: { main: '#4FB3A8', light: '#79C9C0', dark: '#2E8B82', contrastText: '#06201D' },
             success: { main: '#4FA377', light: '#77BC95', dark: '#1F7A4D' },
-            error: { main: '#D86A5E', light: '#E48F85', dark: '#C0392B' },
+            error: { main: '#E07A6E', light: '#EE948A', dark: '#B73327' },
             warning: { main: '#D19B4A', light: '#E0B673', dark: '#B7791F' },
             info: { main: '#5A8CCB', light: '#84A9D9', dark: '#2563A8' },
             text: { primary: '#E6EFEC', secondary: '#9FB3AE', disabled: '#6B7C78' },
@@ -48,18 +48,21 @@ export function createAppTheme(mode: ThemeMode, branding?: Branding | null): The
         : {
             primary: { main: '#0E5C55', light: '#2E8B82', dark: '#093F3A', contrastText: '#ffffff' },
             success: { main: '#1F7A4D', light: '#4FA377', dark: '#155435' },
-            error: { main: '#C0392B', light: '#D86A5E', dark: '#8F281D' },
-            warning: { main: '#B7791F', light: '#D19B4A', dark: '#8A5A15' },
+            error: { main: '#B73327', light: '#D86A5E', dark: '#8F281D' },
+            warning: { main: '#8A5A15', light: '#B7791F', dark: '#6F450D' },
             info: { main: '#2563A8', light: '#5A8CCB', dark: '#1A477A' },
             text: { primary: '#0F1D1B', secondary: '#4C5D5A', disabled: '#93A29F' },
             background: { default: '#F1F5F4', paper: '#ffffff' },
             divider: borde,
           }),
       secondary: oscuro
-        ? { main: '#E0A24E', light: '#EBB05F', dark: '#A6651A', contrastText: '#1a1a1a' }
-        : { main: '#D98A2B', light: '#EBB05F', dark: '#A6651A', contrastText: '#1a1a1a' },
-      amber: { main: '#D98A2B', light: '#EBB05F', dark: '#A6651A', contrastText: '#1a1a1a' },
+        ? { main: '#E0A24E', light: '#EBB05F', dark: '#C58A32', contrastText: '#1a1a1a' }
+        : { main: '#D98A2B', light: '#EBB05F', dark: '#8A5312', contrastText: '#1a1a1a' },
+      amber: oscuro
+        ? { main: '#E0A24E', light: '#EBB05F', dark: '#C58A32', contrastText: '#1a1a1a' }
+        : { main: '#D98A2B', light: '#EBB05F', dark: '#8A5312', contrastText: '#1a1a1a' },
       clay: { main: '#C05746', light: '#D67F70', dark: '#8F3E31', contrastText: '#ffffff' },
+      hero: { main: '#0E5C55', light: '#145F57', dark: '#06201D', contrastText: '#ffffff' },
       ...(primaryMain
         ? {
             primary: {
