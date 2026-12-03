@@ -1,5 +1,6 @@
 package com.magnetixdian.application;
 
+import com.magnetixdian.infrastructure.pdf.GeneradorDeclaracionPdfFactory;
 import com.magnetixdian.infrastructure.persistence.CalendarioTributarioJpa;
 import com.magnetixdian.infrastructure.persistence.CalendarioTributarioRepository;
 import com.magnetixdian.infrastructure.persistence.DeclaracionImpuestoJpa;
@@ -7,6 +8,7 @@ import com.magnetixdian.infrastructure.persistence.DeclaracionImpuestoRepository
 import com.magnetixdian.infrastructure.persistence.ImpuestoCausacionJpa;
 import com.magnetixdian.infrastructure.persistence.ImpuestoCausacionRepository;
 import com.magnetixdian.infrastructure.persistence.ImpuestoPagoRepository;
+import com.magnetixdian.infrastructure.xml.GeneradorDeclaracionXmlFactory;
 import com.magnetixdian.interfaces.dto.CalendarioTributarioDto;
 import com.magnetixdian.interfaces.dto.DeclaracionImpuestoDto;
 import com.magnetixdian.interfaces.dto.SolicitudDeclaracionImpuestoDto;
@@ -40,13 +42,17 @@ class ServicioDeclaracionesImpuestoTest {
     private ImpuestoPagoRepository pagoRepository;
     @Mock
     private CalendarioTributarioRepository calendarioRepository;
+    @Mock
+    private GeneradorDeclaracionXmlFactory generadorXmlFactory;
+    @Mock
+    private GeneradorDeclaracionPdfFactory generadorPdfFactory;
 
     private ServicioDeclaracionesImpuesto servicio;
 
     @BeforeEach
     void setUp() {
         servicio = new ServicioDeclaracionesImpuesto(
-                declaracionRepository, causacionRepository, pagoRepository, calendarioRepository);
+                declaracionRepository, causacionRepository, pagoRepository, calendarioRepository, generadorXmlFactory, generadorPdfFactory);
     }
 
     @Test

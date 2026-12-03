@@ -37,11 +37,13 @@ class ServicioPlanCuentasTest {
     @Test
     void asegurarCopiaCuentasGlobalesYRespetaPropias() {
         CuentaContableJpa cajaGlobal = cuenta(null, "110505", "Caja", "ACTIVO", "DEUDORA");
+        cajaGlobal.setVersionPuc("NIIF_PYMES");
         CuentaContableJpa ventasGlobal = cuenta(null, "420505", "Ventas", "INGRESO", "ACREEDORA");
         ventasGlobal.setNivel(2);
-        ventasGlobal.setVersionPuc("2024");
+        ventasGlobal.setVersionPuc("NIIF_PYMES");
         ventasGlobal.setAceptaAuxiliar(true);
         CuentaContableJpa cajaPropia = cuenta(1L, "110505", "Caja propia", "ACTIVO", "DEUDORA");
+        cajaPropia.setVersionPuc("NIIF_PYMES");
 
         when(cuentaRepository.findByEmpresaId(1L)).thenReturn(List.of(cajaPropia));
         when(cuentaRepository.findByEmpresaIdIsNull()).thenReturn(List.of(cajaGlobal, ventasGlobal));
@@ -51,19 +53,24 @@ class ServicioPlanCuentasTest {
 
         assertEquals(2, resultado.size());
         assertSame(cajaPropia, resultado.get("110505"));
+        assertEquals("Caja", resultado.get("110505").getNombre());
         assertEquals(1L, resultado.get("420505").getEmpresaId());
         assertEquals("Ventas", resultado.get("420505").getNombre());
         assertEquals("ACREEDORA", resultado.get("420505").getNaturaleza());
         assertEquals(2, resultado.get("420505").getNivel());
-        assertEquals("2024", resultado.get("420505").getVersionPuc());
+        assertEquals("NIIF_PYMES", resultado.get("420505").getVersionPuc());
         assertTrue(resultado.get("420505").isAceptaAuxiliar());
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<CuentaContableJpa>> captor = ArgumentCaptor.forClass(List.class);
-        verify(cuentaRepository).saveAll(captor.capture());
-        assertEquals(1, captor.getValue().size());
-        assertEquals("420505", captor.getValue().get(0).getCodigo());
-        assertEquals(1L, captor.getValue().get(0).getEmpresaId());
+        verify(cuentaRepository, org.mockito.Mockito.times(2)).saveAll(captor.capture());
+        List<CuentaContableJpa> primera = captor.getAllValues().get(0);
+        List<CuentaContableJpa> ultima = captor.getAllValues().get(1);
+        assertEquals(1, primera.size());
+        assertEquals("110505", primera.get(0).getCodigo());
+        assertEquals(1, ultima.size());
+        assertEquals("420505", ultima.get(0).getCodigo());
+        assertEquals(1L, ultima.get(0).getEmpresaId());
     }
 
     @Test

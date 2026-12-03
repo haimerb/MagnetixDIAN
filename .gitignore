@@ -31,3 +31,7 @@ frontend/e2e/.cache/
 # Artefactos de análisis/generación
 backend/openapi-spec.json
 indexes.json
+docs/features/
+
+# Artefactos de prueba generados
+*.pdf

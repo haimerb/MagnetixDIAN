@@ -34,7 +34,8 @@ import { useThemeMode } from '../../theme/useThemeMode'
 const NAV_ITEMS = [
   { to: '/app', label: 'Inicio' },
   { to: '/app/facturacion', label: 'Facturación' },
-  { to: '/app/contabilidad/asentar-facturacion', label: 'Contabilidad' },
+  { to: '/app/contabilidad', label: 'Contabilidad' },
+  { to: '/app/contabilidad/asentar-facturacion', label: 'Asentar facturación' },
   { to: '/app/erp', label: 'ERP' },
   { to: '/app/empresa', label: 'Empresa' },
 ]
@@ -70,8 +71,9 @@ export default function AppLayout() {
   const items = NAV_ITEMS
   const isActive = (to: string) => {
     if (to === '/app') return location.pathname === '/app'
+    if (to === '/app/contabilidad') return location.pathname === '/app/contabilidad'
     if (to === '/app/contabilidad/asentar-facturacion') {
-      return location.pathname.startsWith('/app/contabilidad')
+      return location.pathname.startsWith('/app/contabilidad/asentar-facturacion')
     }
     return location.pathname.startsWith(to)
   }
