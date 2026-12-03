@@ -405,10 +405,17 @@ public class ContabilidadController {
             @RequestParam(value = "codigoCuenta", required = false) String codigoCuenta,
             @RequestParam(value = "centroCostoId", required = false) Long centroCostoId,
             @RequestParam(value = "terceroId", required = false) Long terceroId,
+            @RequestParam(value = "fechaComparativa", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaComparativa,
+            @RequestParam(value = "fechaDesdeComparativa", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaDesdeComparativa,
+            @RequestParam(value = "fechaHastaComparativa", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaHastaComparativa,
             Authentication authentication) {
         autorizacion.verificar(empresaId, authentication);
         byte[] archivo = servicioExportacionReportes.exportar(empresaId, reporte, formato, fechaDesde,
-                fechaHasta, fechaCorte, codigoCuenta, centroCostoId, terceroId);
+                fechaHasta, fechaCorte, codigoCuenta, centroCostoId, terceroId, fechaComparativa,
+                fechaDesdeComparativa, fechaHastaComparativa);
         String formatoNormalizado = formato == null ? "xlsx" : formato.trim().toLowerCase();
         String ext = "pdf".equals(formatoNormalizado) ? "pdf" : "xlsx";
         String mediaType = "pdf".equals(ext)

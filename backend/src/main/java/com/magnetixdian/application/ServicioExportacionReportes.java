@@ -14,8 +14,12 @@ import com.lowagie.text.pdf.PdfWriter;
 import com.magnetixdian.interfaces.dto.AsientoContableDto;
 import com.magnetixdian.interfaces.dto.AsientoContableLineaDto;
 import com.magnetixdian.interfaces.dto.BalanceComprobacionDto;
+import com.magnetixdian.interfaces.dto.CuentaComparativaDto;
+import com.magnetixdian.interfaces.dto.EstadoFinancieroComparativoDto;
 import com.magnetixdian.interfaces.dto.EstadoFinancieroDto;
+import com.magnetixdian.interfaces.dto.EstadoFinancieroNiifDto;
 import com.magnetixdian.interfaces.dto.FlujoEfectivoDto;
+import com.magnetixdian.interfaces.dto.GrupoEstadoComparativoDto;
 import com.magnetixdian.interfaces.dto.GrupoEstadoDto;
 import com.magnetixdian.interfaces.dto.MovimientoContableDto;
 import com.magnetixdian.interfaces.dto.PaginaDto;
@@ -55,6 +59,14 @@ public class ServicioExportacionReportes {
     public byte[] exportar(Long empresaId, String reporte, String formato, LocalDate fechaDesde,
                            LocalDate fechaHasta, LocalDate fechaCorte, String codigoCuenta,
                            Long centroCostoId, Long terceroId) {
+        return exportar(empresaId, reporte, formato, fechaDesde, fechaHasta, fechaCorte, codigoCuenta,
+                centroCostoId, terceroId, null, null, null);
+    }
+
+    public byte[] exportar(Long empresaId, String reporte, String formato, LocalDate fechaDesde,
+                           LocalDate fechaHasta, LocalDate fechaCorte, String codigoCuenta,
+                           Long centroCostoId, Long terceroId, LocalDate fechaComparativa,
+                           LocalDate fechaDesdeComparativa, LocalDate fechaHastaComparativa) {
         String formatoNormalizado = normalizarFormato(formato);
         String reporteNormalizado = normalizarReporte(reporte);
         return switch (reporteNormalizado) {
@@ -67,7 +79,12 @@ public class ServicioExportacionReportes {
             case "balance-comprobacion" -> exportarBalanceComprobacion(empresaId, formatoNormalizado,
                     fechaDesde, fechaHasta);
             case "balance-general" -> exportarBalanceGeneral(empresaId, formatoNormalizado, fechaCorte);
+            case "balance-general-niif" -> exportarBalanceGeneralNiif(empresaId, formatoNormalizado, fechaCorte);
+            case "balance-general-comparativo" -> exportarBalanceGeneralComparativo(empresaId, formatoNormalizado,
+                    fechaCorte, fechaComparativa);
             case "estado-resultados" -> exportarEstadoResultados(empresaId, formatoNormalizado, fechaDesde, fechaHasta);
+            case "estado-resultados-comparativo" -> exportarEstadoResultadosComparativo(empresaId,
+                    formatoNormalizado, fechaDesde, fechaHasta, fechaDesdeComparativa, fechaHastaComparativa);
             case "flujo-efectivo" -> exportarFlujoEfectivo(empresaId, formatoNormalizado, fechaDesde, fechaHasta);
             default -> throw new IllegalArgumentException("Reporte no soportado: " + reporte);
         };
@@ -158,6 +175,97 @@ public class ServicioExportacionReportes {
     private byte[] exportarEstadoResultados(Long empresaId, String formato, LocalDate fechaDesde, LocalDate fechaHasta) {
         EstadoFinancieroDto estado = servicioReportes.estadoResultados(empresaId, fechaDesde, fechaHasta);
         return exportarEstadoFinanciero(estado, formato, subtituloRango(fechaDesde, fechaHasta));
+    }
+
+    private byte[] exportarBalanceGeneralNiif(Long empresaId, String formato, LocalDate fechaCorte) {
+        LocalDate corte = fechaCorte != null ? fechaCorte : LocalDate.now();
+        EstadoFinancieroNiifDto estado = servicioReportes.balanceGeneralNiif(empresaId, corte);
+        String titulo = estado.titulo() == null ? "Balance general NIIF" : estado.titulo();
+        String subtitulo = "Corte: " + corte;
+        List<String> cabeceras = List.of("Grupo", "Código", "Nombre", "Tipo", "Naturaleza",
+                "Saldo inicial", "Débito", "Crédito", "Saldo final");
+        List<List<Object>> filas = new ArrayList<>();
+        List<GrupoEstadoDto> grupos = estado.grupos() == null ? List.of() : estado.grupos();
+        for (GrupoEstadoDto grupo : grupos) {
+            List<SaldoCuentaDto> cuentas = grupo.cuentas() == null ? List.of() : grupo.cuentas();
+            for (SaldoCuentaDto c : cuentas) {
+                filas.add(Arrays.asList(grupo.nombre(), c.codigo(), c.nombre(), c.tipo(), c.naturaleza(),
+                        c.saldoInicial(), c.debito(), c.credito(), c.saldoFinal()));
+            }
+            filas.add(Arrays.asList(grupo.nombre(), "TOTAL", "", "", "", null, null, null, grupo.total()));
+        }
+        filas.add(Arrays.asList("RESUMEN", "Activo corriente", "", "", "", null, null, null,
+                estado.totalActivoCorriente()));
+        filas.add(Arrays.asList("RESUMEN", "Activo no corriente", "", "", "", null, null, null,
+                estado.totalActivoNoCorriente()));
+        filas.add(Arrays.asList("RESUMEN", "Total activo", "", "", "", null, null, null, estado.totalActivo()));
+        filas.add(Arrays.asList("RESUMEN", "Pasivo corriente", "", "", "", null, null, null,
+                estado.totalPasivoCorriente()));
+        filas.add(Arrays.asList("RESUMEN", "Pasivo no corriente", "", "", "", null, null, null,
+                estado.totalPasivoNoCorriente()));
+        filas.add(Arrays.asList("RESUMEN", "Total pasivo", "", "", "", null, null, null, estado.totalPasivo()));
+        filas.add(Arrays.asList("RESUMEN", "Patrimonio", "", "", "", null, null, null, estado.totalPatrimonio()));
+        filas.add(Arrays.asList("RESUMEN", "Resultado del ejercicio", "", "", "", null, null, null,
+                estado.resultadoEjercicio()));
+        filas.add(Arrays.asList("RESUMEN", "Pasivo + patrimonio + resultado", "", "", "", null, null, null,
+                estado.totalPasivoPatrimonio()));
+        filas.add(Arrays.asList("RESUMEN", "Ecuación", "", "", "", null, null, null,
+                estado.ecuacionCuadra() ? "CUADRA" : "NO CUADRA"));
+        return FORMATO_XLSX.equals(formato)
+                ? xlsx(titulo, cabeceras, filas)
+                : pdf(titulo, subtitulo, cabeceras, filas, true);
+    }
+
+    private byte[] exportarBalanceGeneralComparativo(Long empresaId, String formato, LocalDate fechaCorte,
+                                                     LocalDate fechaComparativa) {
+        LocalDate corte = fechaCorte != null ? fechaCorte : LocalDate.now();
+        LocalDate comparativo = fechaComparativa != null ? fechaComparativa : corte.minusYears(1);
+        EstadoFinancieroComparativoDto estado = servicioReportes.balanceGeneralComparativo(
+                empresaId, null, corte, null, comparativo);
+        return exportarEstadoComparativo(estado, formato, "Corte actual: " + corte + " | Corte anterior: " + comparativo);
+    }
+
+    private byte[] exportarEstadoResultadosComparativo(Long empresaId, String formato, LocalDate fechaDesde,
+                                                       LocalDate fechaHasta, LocalDate fechaDesdeComparativa,
+                                                       LocalDate fechaHastaComparativa) {
+        LocalDate desde = fechaDesde != null ? fechaDesde : LocalDate.now().withDayOfMonth(1);
+        LocalDate hasta = fechaHasta != null ? fechaHasta : LocalDate.now();
+        LocalDate desdeComparativo = fechaDesdeComparativa != null ? fechaDesdeComparativa : desde.minusYears(1);
+        LocalDate hastaComparativo = fechaHastaComparativa != null ? fechaHastaComparativa : hasta.minusYears(1);
+        EstadoFinancieroComparativoDto estado = servicioReportes.estadoResultadosComparativo(
+                empresaId, desde, hasta, desdeComparativo, hastaComparativo);
+        String subtitulo = "Actual: " + desde + " a " + hasta + " | Anterior: "
+                + desdeComparativo + " a " + hastaComparativo;
+        return exportarEstadoComparativo(estado, formato, subtitulo);
+    }
+
+    private byte[] exportarEstadoComparativo(EstadoFinancieroComparativoDto estado, String formato,
+                                             String subtitulo) {
+        String titulo = estado.titulo() == null ? "Estado financiero comparativo" : estado.titulo();
+        List<String> cabeceras = List.of("Grupo", "Código", "Nombre", "Saldo actual", "Saldo anterior",
+                "Variación");
+        List<List<Object>> filas = new ArrayList<>();
+        List<GrupoEstadoComparativoDto> grupos = estado.grupos() == null ? List.of() : estado.grupos();
+        for (GrupoEstadoComparativoDto grupo : grupos) {
+            List<CuentaComparativaDto> cuentas = grupo.cuentas() == null ? List.of() : grupo.cuentas();
+            for (CuentaComparativaDto c : cuentas) {
+                filas.add(Arrays.asList(grupo.nombre(), c.codigo(), c.nombre(), c.saldoActual(),
+                        c.saldoComparativo(), variacion(c.saldoActual(), c.saldoComparativo())));
+            }
+            filas.add(Arrays.asList(grupo.nombre(), "TOTAL", "", grupo.totalActual(),
+                    grupo.totalComparativo(), variacion(grupo.totalActual(), grupo.totalComparativo())));
+        }
+        filas.add(Arrays.asList("TOTAL", "", "", estado.totalActual(), estado.totalComparativo(),
+                variacion(estado.totalActual(), estado.totalComparativo())));
+        return FORMATO_XLSX.equals(formato)
+                ? xlsx(titulo, cabeceras, filas)
+                : pdf(titulo, subtitulo, cabeceras, filas, true);
+    }
+
+    private static BigDecimal variacion(BigDecimal actual, BigDecimal comparativo) {
+        BigDecimal valorActual = actual == null ? BigDecimal.ZERO : actual;
+        BigDecimal valorComparativo = comparativo == null ? BigDecimal.ZERO : comparativo;
+        return valorActual.subtract(valorComparativo);
     }
 
     private byte[] exportarEstadoFinanciero(EstadoFinancieroDto estado, String formato, String subtitulo) {
