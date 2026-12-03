@@ -3,6 +3,7 @@ package com.magnetixdian.interfaces.rest;
 import com.magnetixdian.application.ServicioAsientos;
 import com.magnetixdian.application.ServicioConciliacion;
 import com.magnetixdian.application.ServicioContabilizacion;
+import com.magnetixdian.application.ServicioExportacionReportes;
 import com.magnetixdian.application.ServicioReportesContables;
 import com.magnetixdian.interfaces.dto.AsientoContableDto;
 import com.magnetixdian.interfaces.dto.BalanceComprobacionDto;
@@ -52,6 +53,8 @@ class ContabilidadControllerTest {
     @Mock
     private ServicioReportesContables servicioReportes;
     @Mock
+    private ServicioExportacionReportes servicioExportacionReportes;
+    @Mock
     private AutorizacionEmpresa autorizacion;
 
     private MockMvc mockMvc;
@@ -59,7 +62,8 @@ class ContabilidadControllerTest {
     @BeforeEach
     void setUp() {
         ContabilidadController controller = new ContabilidadController(
-                servicioContabilizacion, servicioConciliacion, servicioAsientos, servicioReportes, autorizacion);
+                servicioContabilizacion, servicioConciliacion, servicioAsientos, servicioReportes,
+                servicioExportacionReportes, autorizacion);
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 
@@ -261,6 +265,25 @@ class ContabilidadControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.salidas").value(200.00))
                 .andExpect(jsonPath("$.neto").value(-200.00));
+    }
+
+    @Test
+    void exportarReporteContable() throws Exception {
+        when(servicioExportacionReportes.exportar(eq(1L), eq("balance-general"), eq("pdf"),
+                nullable(LocalDate.class), nullable(LocalDate.class), eq(LocalDate.of(2026, 1, 31)),
+                nullable(String.class), nullable(Long.class), nullable(Long.class)))
+                .thenReturn(new byte[]{'%', 'P', 'D', 'F', '-', '1'});
+
+        mockMvc.perform(get("/api/empresas/1/contabilidad/reportes/balance-general/export")
+                        .param("formato", "pdf")
+                        .param("fechaCorte", "2026-01-31"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Content-Type", "application/pdf"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Content-Disposition", "attachment; filename=\"balance-general-1-2026-01-31.pdf\""))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().bytes(
+                        new byte[]{'%', 'P', 'D', 'F', '-', '1'}));
     }
 
     @Test

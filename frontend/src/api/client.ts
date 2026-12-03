@@ -1329,12 +1329,24 @@ export async function conciliarContabilidad(empresaId: number, filtros: FiltrosC
 export type FiltrosReporteContable = {
   fechaDesde?: string
   fechaHasta?: string
+  fechaCorte?: string
   codigoCuenta?: string
   centroCostoId?: number
   terceroId?: number
   pagina?: number
   tamano?: number
 }
+
+export type FormatoExportacionContable = 'xlsx' | 'pdf'
+
+export type ReporteContableExportable =
+  | 'libro-diario'
+  | 'libro-mayor'
+  | 'auxiliares'
+  | 'balance-comprobacion'
+  | 'balance-general'
+  | 'estado-resultados'
+  | 'flujo-efectivo'
 
 function paramsReporte(filtros: FiltrosReporteContable) {
   const params = new URLSearchParams()
@@ -1400,6 +1412,19 @@ export async function obtenerFlujoEfectivo(empresaId: number, fechaDesde: string
   const filtros: FiltrosReporteContable = { fechaDesde, fechaHasta }
   const { data } = await api.get<FlujoEfectivo>(
     `/empresas/${empresaId}/contabilidad/reportes/flujo-efectivo?${paramsReporte(filtros)}`,
+  )
+  return data
+}
+
+export async function exportarReporteContable(
+  empresaId: number,
+  reporte: ReporteContableExportable,
+  formato: FormatoExportacionContable,
+  filtros: FiltrosReporteContable = {},
+): Promise<Blob> {
+  const { data } = await api.get<Blob>(
+    `/empresas/${empresaId}/contabilidad/reportes/${reporte}/export`,
+    { params: { formato, ...filtros }, responseType: 'blob' },
   )
   return data
 }
@@ -2480,4 +2505,67 @@ export async function darBajaActivoErp(
 ) {
   const { data } = await api.post<ActivoErp>(`/empresas/${empresaId}/erp/activos/${activoId}/baja`, solicitud)
   return data
+}
+
+export async function listarRegimenes(empresaId: number) {
+  const { data } = await api.get<RegimenContable[]>(`/empresas/${empresaId}/contabilidad/regimenes`)
+  return data
+}
+
+export async function listarCentrosCosto(empresaId: number) {
+  const { data } = await api.get<CentroCosto[]>(`/empresas/${empresaId}/contabilidad/centros-costo`)
+  return data
+}
+
+export async function listarTerceros(empresaId: number) {
+  const { data } = await api.get<TerceroContable[]>(`/empresas/${empresaId}/contabilidad/terceros`)
+  return data
+}
+
+export async function listarResumenCuentas(empresaId: number, anio?: number) {
+  const sufijo = anio != null ? `?anio=${anio}` : ''
+  const { data } = await api.get<ResumenContableDto[]>(`/empresas/${empresaId}/contabilidad/resumen-cuentas${sufijo}`)
+  return data
+}
+
+export async function listarResumenTerceros(empresaId: number, anio?: number) {
+  const sufijo = anio != null ? `?anio=${anio}` : ''
+  const { data } = await api.get<ResumenContableDto[]>(`/empresas/${empresaId}/contabilidad/resumen-terceros${sufijo}`)
+  return data
+}
+
+export type RegimenContable = {
+  id?: number
+  codigo?: string
+  nombre?: string
+  activo?: boolean
+  [key: string]: unknown
+}
+
+export type CentroCosto = {
+  id?: number
+  codigo?: string
+  nombre?: string
+  activo?: boolean
+  [key: string]: unknown
+}
+
+export type TerceroContable = {
+  id?: number
+  codigo?: string
+  nombre?: string
+  nit?: string
+  activo?: boolean
+  [key: string]: unknown
+}
+
+export type ResumenContableDto = {
+  cuenta?: string
+  nombre?: string
+  tercero?: string
+  nit?: string
+  debito?: number
+  credito?: number
+  saldo?: number
+  [key: string]: unknown
 }
