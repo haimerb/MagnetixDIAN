@@ -8,7 +8,9 @@ import com.magnetixdian.application.ServicioReportesContables;
 import com.magnetixdian.interfaces.dto.AsientoContableDto;
 import com.magnetixdian.interfaces.dto.BalanceComprobacionDto;
 import com.magnetixdian.interfaces.dto.ConciliacionLineaDto;
+import com.magnetixdian.interfaces.dto.EstadoFinancieroComparativoDto;
 import com.magnetixdian.interfaces.dto.EstadoFinancieroDto;
+import com.magnetixdian.interfaces.dto.EstadoFinancieroNiifDto;
 import com.magnetixdian.interfaces.dto.FlujoEfectivoDto;
 import com.magnetixdian.interfaces.dto.MovimientoContableDto;
 import com.magnetixdian.interfaces.dto.PaginaDto;
@@ -181,6 +183,56 @@ class ContabilidadControllerTest {
                         .param("fechaCorte", "2026-03-31"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.titulo").value("Balance general"));
+    }
+
+    @Test
+    void consultarBalanceGeneralNiif() throws Exception {
+        when(servicioReportes.balanceGeneralNiif(1L, LocalDate.of(2026, 3, 31)))
+                .thenReturn(new EstadoFinancieroNiifDto("Balance general NIIF",
+                        LocalDate.of(2026, 3, 31), new BigDecimal("1490.00"),
+                        new BigDecimal("190.00"), new BigDecimal("500.00"),
+                        new BigDecimal("690.00"), new BigDecimal("800.00"), true,
+                        new BigDecimal("1490.00"), BigDecimal.ZERO.setScale(2),
+                        new BigDecimal("190.00"), BigDecimal.ZERO.setScale(2), List.of()));
+
+        mockMvc.perform(get("/api/empresas/1/contabilidad/reportes/balance-general-niif")
+                        .param("fechaCorte", "2026-03-31"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalActivo").value(1490.00))
+                .andExpect(jsonPath("$.ecuacionCuadra").value(true));
+    }
+
+    @Test
+    void consultarBalanceGeneralComparativo() throws Exception {
+        when(servicioReportes.balanceGeneralComparativo(1L, null,
+                LocalDate.of(2026, 3, 31), null, LocalDate.of(2025, 3, 31)))
+                .thenReturn(new EstadoFinancieroComparativoDto("Balance general comparativo",
+                        null, LocalDate.of(2026, 3, 31), null, LocalDate.of(2025, 3, 31),
+                        List.of(), new BigDecimal("1490.00"), BigDecimal.ZERO.setScale(2)));
+
+        mockMvc.perform(get("/api/empresas/1/contabilidad/reportes/balance-general-comparativo")
+                        .param("fechaCorte", "2026-03-31"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalActual").value(1490.00))
+                .andExpect(jsonPath("$.totalComparativo").value(0.00));
+    }
+
+    @Test
+    void consultarEstadoResultadosComparativo() throws Exception {
+        when(servicioReportes.estadoResultadosComparativo(1L,
+                LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 31),
+                LocalDate.of(2025, 3, 1), LocalDate.of(2025, 3, 31)))
+                .thenReturn(new EstadoFinancieroComparativoDto("Estado de resultados comparativo",
+                        LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 31),
+                        LocalDate.of(2025, 3, 1), LocalDate.of(2025, 3, 31),
+                        List.of(), new BigDecimal("800.00"), BigDecimal.ZERO.setScale(2)));
+
+        mockMvc.perform(get("/api/empresas/1/contabilidad/reportes/estado-resultados-comparativo")
+                        .param("fechaDesde", "2026-03-01")
+                        .param("fechaHasta", "2026-03-31"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalActual").value(800.00))
+                .andExpect(jsonPath("$.totalComparativo").value(0.00));
     }
 
     @Test

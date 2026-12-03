@@ -32,18 +32,9 @@ import com.magnetixdian.interfaces.dto.SolicitudEstadoAsientoDto;
 import com.magnetixdian.interfaces.dto.SolicitudPeriodoDto;
 import com.magnetixdian.interfaces.dto.SolicitudTerceroDto;
 import com.magnetixdian.interfaces.dto.TerceroContableDto;
-import com.magnetixdian.security.AutorizacionEmpresa;
-import com.magnetixdian.interfaces.dto.SaldoCuentaDto;
 import com.magnetixdian.interfaces.dto.EstadoFinancieroNiifDto;
 import com.magnetixdian.interfaces.dto.EstadoFinancieroComparativoDto;
-import com.magnetixdian.interfaces.dto.GrupoEstadoComparativoDto;
-import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
+import com.magnetixdian.security.AutorizacionEmpresa;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
@@ -365,36 +356,39 @@ public class ContabilidadController {
             @RequestParam("fechaCorte") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaCorte,
             Authentication authentication) {
         autorizacion.verificar(empresaId, authentication);
-        BalanceComprobacionDto balance = servicioReportes.balanceComprobacion(empresaId, fechaCorte.minusYears(1), fechaCorte);
-        Map<String, List<SaldoCuentaDto>> clasificacion = new HashMap<>();
-        clasificacion.put("corriente", new ArrayList<>());
-        clasificacion.put("no corriente", new ArrayList<>());
-        for (SaldoCuentaDto c : balance.cuentas()) {
-            String prefijo = c.codigo().substring(0, 2);
-            if (Set.of("11", "12", "13", "14").contains(prefijo)) {
-                clasificacion.get("corriente").add(c);
-            } else if (Set.of("15", "16", "17", "18").contains(prefijo)) {
-                clasificacion.get("no corriente").add(c);
-            }
-        }
-        BigDecimal totalActivo = BigDecimal.ZERO;
-        for (SaldoCuentaDto c : balance.cuentas()) {
-            if (Set.of("11", "12", "13", "14", "15", "16", "17", "18").contains(c.codigo())) {
-                totalActivo = totalActivo.add(c.saldoFinal());
-            }
-        }
-        BigDecimal totalPasivoPatrimonio = BigDecimal.ZERO;
-        for (SaldoCuentaDto c : balance.cuentas()) {
-            if (Set.of("21", "22", "23", "24", "25", "26", "27", "28", "3").contains(c.codigo())) {
-                totalPasivoPatrimonio = totalPasivoPatrimonio.add(c.saldoFinal());
-            }
-        }
-        BigDecimal resultadoEjercicio = BigDecimal.ZERO;
-        boolean ecuacionCuadra = totalActivo.equals(totalPasivoPatrimonio.add(resultadoEjercicio));
-        EstadoFinancieroNiifDto niif = new EstadoFinancieroNiifDto(
-                "Balance general", fechaCorte,
-                totalActivo, totalPasivoPatrimonio, ecuacionCuadra, resultadoEjercicio);
-        return ResponseEntity.ok(niif);
+        return ResponseEntity.ok(servicioReportes.balanceGeneralNiif(empresaId, fechaCorte));
+    }
+
+    @GetMapping("/reportes/balance-general-comparativo")
+    public ResponseEntity<EstadoFinancieroComparativoDto> balanceGeneralComparativo(
+            @PathVariable Long empresaId,
+            @RequestParam("fechaCorte") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaCorte,
+            @RequestParam(value = "fechaComparativa", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaComparativa,
+            Authentication authentication) {
+        autorizacion.verificar(empresaId, authentication);
+        LocalDate corteComparativo = fechaComparativa != null ? fechaComparativa : fechaCorte.minusYears(1);
+        return ResponseEntity.ok(servicioReportes.balanceGeneralComparativo(
+                empresaId, null, fechaCorte, null, corteComparativo));
+    }
+
+    @GetMapping("/reportes/estado-resultados-comparativo")
+    public ResponseEntity<EstadoFinancieroComparativoDto> estadoResultadosComparativo(
+            @PathVariable Long empresaId,
+            @RequestParam("fechaDesde") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaDesde,
+            @RequestParam("fechaHasta") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaHasta,
+            @RequestParam(value = "fechaDesdeComparativa", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaDesdeComparativa,
+            @RequestParam(value = "fechaHastaComparativa", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaHastaComparativa,
+            Authentication authentication) {
+        autorizacion.verificar(empresaId, authentication);
+        LocalDate desdeComparativo = fechaDesdeComparativa != null
+                ? fechaDesdeComparativa : fechaDesde.minusYears(1);
+        LocalDate hastaComparativo = fechaHastaComparativa != null
+                ? fechaHastaComparativa : fechaHasta.minusYears(1);
+        return ResponseEntity.ok(servicioReportes.estadoResultadosComparativo(
+                empresaId, fechaDesde, fechaHasta, desdeComparativo, hastaComparativo));
     }
 
     @GetMapping("/reportes/{reporte}/export")
