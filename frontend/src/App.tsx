@@ -40,6 +40,7 @@ const InventarioPage = lazy(() => import('./pages/erp/InventarioPage'))
 const TesoreriaPage = lazy(() => import('./pages/erp/TesoreriaPage'))
 const IntegracionesPage = lazy(() => import('./pages/erp/IntegracionesPage'))
 const VentasPage = lazy(() => import('./pages/erp/VentasPage'))
+const ProjectsPage = lazy(() => import('./pages/erp/ProjectsPage'))
 
 const CargaPage = lazy(() => import('./pages/CargaPage'))
 const ImportacionAvanzadaPage = lazy(() => import('./pages/ImportacionAvanzadaPage'))
@@ -105,7 +106,7 @@ export default function App() {
               <Route path="nomina" element={<NominaPage />} />
               <Route path="documento-soporte" element={<DocumentoSoportePage />} />
               <Route path="reportes" element={<ReportePage />} />
-              <Route path="proyectos" element={<Navigate to="/" replace />} />
+              <Route path="proyectos" element={<ProjectsPage />} />
               <Route path="branding" element={<Navigate to="/app/empresa" replace />} />
               <Route path="validacion/:medioId?" element={<ValidacionPage />} />
               <Route path="reporte/:medioId?" element={<ReportePage />} />
