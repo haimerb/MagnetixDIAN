@@ -330,15 +330,15 @@ export default function DashboardPage() {
           <Grid size={{ xs: 12, sm: 6, md: 3 }}>
             <StatCard
               label="AR aging"
-              value={cargandoContabilidad ? valorCargando : valor(kpis.arApAging?.totalesAr.total ?? null)}
-              hint={`0-30 ${money(kpis.arApAging?.totalesAr.d0a30 ?? 0)} · 31-60 ${money(kpis.arApAging?.totalesAr.d31a60 ?? 0)} · 61-90 ${money(kpis.arApAging?.totalesAr.d61a90 ?? 0)} · 90+ ${money(kpis.arApAging?.totalesAr.d90mas ?? 0)}`}
+              value={cargandoContabilidad ? valorCargando : valor(kpis.arApAging?.totalesAr?.total ?? null)}
+              hint={`0-30 ${money(kpis.arApAging?.totalesAr?.d0a30 ?? 0)} · 31-60 ${money(kpis.arApAging?.totalesAr?.d31a60 ?? 0)} · 61-90 ${money(kpis.arApAging?.totalesAr?.d61a90 ?? 0)} · 90+ ${money(kpis.arApAging?.totalesAr?.d90mas ?? 0)}`}
             />
           </Grid>
           <Grid size={{ xs: 12, sm: 6, md: 3 }}>
             <StatCard
               label="AP aging"
-              value={cargandoContabilidad ? valorCargando : valor(kpis.arApAging?.totalesAp.total ?? null)}
-              hint={`0-30 ${money(kpis.arApAging?.totalesAp.d0a30 ?? 0)} · 31-60 ${money(kpis.arApAging?.totalesAp.d31a60 ?? 0)} · 61-90 ${money(kpis.arApAging?.totalesAp.d61a90 ?? 0)} · 90+ ${money(kpis.arApAging?.totalesAp.d90mas ?? 0)}`}
+              value={cargandoContabilidad ? valorCargando : valor(kpis.arApAging?.totalesAp?.total ?? null)}
+              hint={`0-30 ${money(kpis.arApAging?.totalesAp?.d0a30 ?? 0)} · 31-60 ${money(kpis.arApAging?.totalesAp?.d31a60 ?? 0)} · 61-90 ${money(kpis.arApAging?.totalesAp?.d61a90 ?? 0)} · 90+ ${money(kpis.arApAging?.totalesAp?.d90mas ?? 0)}`}
             />
           </Grid>
         </Grid>
