@@ -1,53 +1,37 @@
 import { useEffect, useState } from 'react'
-import { Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Outlet, useNavigate } from 'react-router-dom'
 import AppBar from '@mui/material/AppBar'
 import Avatar from '@mui/material/Avatar'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
-import ClickAwayListener from '@mui/material/ClickAwayListener'
-import Collapse from '@mui/material/Collapse'
 import Container from '@mui/material/Container'
 import Divider from '@mui/material/Divider'
 import Drawer from '@mui/material/Drawer'
 import IconButton from '@mui/material/IconButton'
-import List from '@mui/material/List'
-import ListItemButton from '@mui/material/ListItemButton'
-import ListItemText from '@mui/material/ListItemText'
 import Menu from '@mui/material/Menu'
 import MenuItem from '@mui/material/MenuItem'
-import Paper from '@mui/material/Paper'
 import Toolbar from '@mui/material/Toolbar'
 import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 import CloseIcon from '@mui/icons-material/Close'
 import DarkModeOutlinedIcon from '@mui/icons-material/DarkModeOutlined'
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import LightModeOutlinedIcon from '@mui/icons-material/LightModeOutlined'
 import LockResetIcon from '@mui/icons-material/LockReset'
 import LogoutIcon from '@mui/icons-material/Logout'
 import MenuIcon from '@mui/icons-material/Menu'
+import MenuOpenIcon from '@mui/icons-material/MenuOpen'
+import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined'
 import { alpha } from '@mui/material/styles'
 import Logo from '../ui/Logo'
 import { useAuth } from '../../features/auth/useAuth'
 import { useThemeMode } from '../../theme/useThemeMode'
+import MigasPan from './MigasPan'
+import NavegacionLateral from './NavegacionLateral'
+import PaletaComandos from './PaletaComandos'
+import SelectorEmpresaPeriodo from './SelectorEmpresaPeriodo'
 
-const NAV_ITEMS = [
-  { to: '/app', label: 'Inicio' },
-  { to: '/app/facturacion', label: 'Facturación' },
-  { to: '/app/contabilidad', label: 'Contabilidad' },
-  { to: '/app/contabilidad/asentar-facturacion', label: 'Asentar facturación' },
-  { to: '/app/erp', label: 'ERP' },
-  { to: '/app/empresa', label: 'Empresa' },
-]
-
-const ERP_ITEMS = [
-  { to: '/app/erp/ventas', label: 'Ventas' },
-  { to: '/app/erp/compras', label: 'Compras' },
-  { to: '/app/erp/inventario', label: 'Inventario' },
-  { to: '/app/erp/tesoreria', label: 'Tesorería' },
-  { to: '/app/erp/exogena', label: 'Exógena' },
-  { to: '/app/erp/integraciones', label: 'Integraciones' },
-]
+const ANCHO_EXPANDIDO = 264
+const ANCHO_COLAPSADO = 80
 
 const ROL_LABEL: Record<string, string> = {
   ROLE_ADMIN: 'Administrador',
@@ -56,36 +40,28 @@ const ROL_LABEL: Record<string, string> = {
 }
 
 export default function AppLayout() {
-  const location = useLocation()
   const navigate = useNavigate()
   const { sesion, logout } = useAuth()
   const { mode, alternar, branding } = useThemeMode()
-  const [drawerOpen, setDrawerOpen] = useState(false)
+  const [drawerMovilAbierto, setDrawerMovilAbierto] = useState(false)
+  const [sidebarColapsado, setSidebarColapsado] = useState(false)
+  const [paletaAbierta, setPaletaAbierta] = useState(false)
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null)
-  const [erpAbierto, setErpAbierto] = useState(false)
 
   useEffect(() => {
-    setErpAbierto(false)
-  }, [location.pathname])
-
-  const items = NAV_ITEMS
-  const isActive = (to: string) => {
-    if (to === '/app') return location.pathname === '/app'
-    if (to === '/app/contabilidad') return location.pathname === '/app/contabilidad'
-    if (to === '/app/contabilidad/asentar-facturacion') {
-      return location.pathname.startsWith('/app/contabilidad/asentar-facturacion')
+    const manejarAtajo = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setPaletaAbierta(true)
+      }
     }
-    return location.pathname.startsWith(to)
-  }
-
-  const navegar = (to: string) => {
-    navigate(to)
-    setDrawerOpen(false)
-    setErpAbierto(false)
-  }
+    window.addEventListener('keydown', manejarAtajo)
+    return () => window.removeEventListener('keydown', manejarAtajo)
+  }, [])
 
   const iniciales = (sesion?.username ?? '?').slice(0, 2).toUpperCase()
-  const roles = (sesion?.roles ?? []).map((r) => ROL_LABEL[r] ?? r).join(' · ')
+  const roles = (sesion?.roles ?? []).map((rol) => ROL_LABEL[rol] ?? rol).join(' · ')
+  const anchoSidebar = sidebarColapsado ? ANCHO_COLAPSADO : ANCHO_EXPANDIDO
 
   const onLogout = () => {
     logout()
@@ -118,200 +94,104 @@ export default function AppLayout() {
         position="sticky"
         elevation={0}
         sx={{
-          bgcolor: (t) => alpha(t.palette.background.paper, 0.88),
+          bgcolor: (t) => alpha(t.palette.background.paper, 0.9),
           backdropFilter: 'blur(8px)',
           color: 'text.primary',
           borderBottom: '1px solid',
           borderColor: (t) => t.palette.divider,
         }}
       >
-        <Container maxWidth="lg">
-          <Toolbar disableGutters sx={{ gap: { xs: 1, md: 2 }, minHeight: { xs: 64 } }}>
-            <Box
-              role="button"
-              tabIndex={0}
-              aria-label="Ir al panel"
-              onClick={() => navigate('/app')}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault()
-                  navigate('/app')
-                }
-              }}
-              sx={{
-                cursor: 'pointer',
-                borderRadius: 1,
-                outlineOffset: 4,
-                '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main' },
-              }}
-            >
-              <Logo size={32} branding={branding} />
-            </Box>
+        <Toolbar sx={{ gap: { xs: 0.5, md: 1.5 }, minHeight: 64, px: { xs: 1.5, md: 2.5 } }}>
+          <IconButton
+            edge="start"
+            onClick={() => setDrawerMovilAbierto(true)}
+            aria-label="Abrir menú de navegación"
+            sx={{ display: { xs: 'inline-flex', md: 'none' } }}
+          >
+            <MenuIcon />
+          </IconButton>
 
-            <Box
-              component="nav"
-              aria-label="Navegación principal"
-              sx={{ display: { xs: 'none', md: 'flex' }, gap: 0.5, ml: 1 }}
-            >
-              {items.map((item) => {
-                const active = isActive(item.to)
-                if (item.to === '/app/erp') {
-                  return (
-                    <Box key={item.to} sx={{ position: 'relative' }}>
-                      <Button
-                        disableRipple
-                        onClick={() => setErpAbierto((abierto) => !abierto)}
-                        aria-haspopup="menu"
-                        aria-controls="erp-menu"
-                        aria-expanded={erpAbierto}
-                        sx={{
-                          px: 1.5,
-                          position: 'relative',
-                          display: 'inline-flex',
-                          gap: 0.5,
-                          color: active ? 'primary.main' : 'text.secondary',
-                          fontWeight: active ? 700 : 500,
-                          '&:hover': {
-                            color: 'primary.main',
-                            bgcolor: (t) => alpha(t.palette.primary.main, 0.06),
-                          },
-                          '&::after': active
-                            ? {
-                                content: '""',
-                                position: 'absolute',
-                                left: 12,
-                                right: 12,
-                                bottom: 4,
-                                height: 2,
-                                borderRadius: 1,
-                                bgcolor: 'secondary.main',
-                              }
-                            : {},
-                        }}
-                      >
-                        {item.label}
-                        <ExpandMoreIcon
-                          fontSize="small"
-                          sx={{
-                            transform: erpAbierto ? 'rotate(180deg)' : 'none',
-                            transition: 'transform 150ms ease',
-                          }}
-                        />
-                      </Button>
-                      {erpAbierto && (
-                        <ClickAwayListener onClickAway={() => setErpAbierto(false)}>
-                          <Paper
-                            component="ul"
-                            id="erp-menu"
-                            role="menu"
-                            aria-label="Submenú ERP"
-                            elevation={8}
-                            onKeyDown={(event) => {
-                              if (event.key === 'Escape') setErpAbierto(false)
-                            }}
-                            sx={{
-                              position: 'absolute',
-                              top: '100%',
-                              left: 0,
-                              mt: 1,
-                              minWidth: 200,
-                              m: 0,
-                              p: 0,
-                              listStyle: 'none',
-                              zIndex: (t) => t.zIndex.modal + 1,
-                            }}
-                          >
-                            {ERP_ITEMS.map((erpItem) => (
-                              <MenuItem
-                                key={erpItem.to}
-                                component="li"
-                                selected={isActive(erpItem.to)}
-                                aria-current={isActive(erpItem.to) ? 'page' : undefined}
-                                onClick={() => navegar(erpItem.to)}
-                              >
-                                {erpItem.label}
-                              </MenuItem>
-                            ))}
-                          </Paper>
-                        </ClickAwayListener>
-                      )}
-                    </Box>
-                  )
-                }
-                return (
-                  <Button
-                    key={item.to}
-                    disableRipple
-                    onClick={() => navigate(item.to)}
-                    aria-current={active ? 'page' : undefined}
-                    sx={{
-                      px: 1.5,
-                      position: 'relative',
-                      color: active ? 'primary.main' : 'text.secondary',
-                      fontWeight: active ? 700 : 500,
-                      '&:hover': {
-                        color: 'primary.main',
-                        bgcolor: (t) => alpha(t.palette.primary.main, 0.06),
-                      },
-                      '&::after': active
-                        ? {
-                            content: '""',
-                            position: 'absolute',
-                            left: 12,
-                            right: 12,
-                            bottom: 4,
-                            height: 2,
-                            borderRadius: 1,
-                            bgcolor: 'secondary.main',
-                          }
-                        : {},
-                    }}
-                  >
-                    {item.label}
-                  </Button>
-                )
-              })}
-            </Box>
-
-            <Box sx={{ flexGrow: 1 }} />
-
-            <Tooltip title={mode === 'dark' ? 'Tema claro' : 'Tema oscuro'}>
-              <IconButton
-                onClick={alternar}
-                aria-label={mode === 'dark' ? 'Activar tema claro' : 'Activar tema oscuro'}
-                size="small"
-              >
-                {mode === 'dark' ? <LightModeOutlinedIcon /> : <DarkModeOutlinedIcon />}
-              </IconButton>
-            </Tooltip>
-
+          <Tooltip title={sidebarColapsado ? 'Expandir menú lateral' : 'Contraer menú lateral'}>
             <IconButton
-              onClick={(e) => setMenuAnchor(e.currentTarget)}
-              aria-label="Menú de usuario"
+              edge="start"
+              onClick={() => setSidebarColapsado((valor) => !valor)}
+              aria-label={sidebarColapsado ? 'Expandir menú lateral' : 'Contraer menú lateral'}
+              sx={{ display: { xs: 'none', md: 'inline-flex' } }}
+            >
+              {sidebarColapsado ? <MenuIcon /> : <MenuOpenIcon />}
+            </IconButton>
+          </Tooltip>
+
+          <Box
+            role="button"
+            tabIndex={0}
+            aria-label="Ir al panel"
+            onClick={() => navigate('/app')}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault()
+                navigate('/app')
+              }
+            }}
+            sx={{
+              cursor: 'pointer',
+              borderRadius: 1,
+              outlineOffset: 4,
+              display: 'inline-flex',
+              '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main' },
+            }}
+          >
+            <Logo size={32} branding={branding} />
+          </Box>
+
+          <Box sx={{ flexGrow: 1 }} />
+
+          <Button
+            color="inherit"
+            startIcon={<SearchOutlinedIcon />}
+            onClick={() => setPaletaAbierta(true)}
+            sx={{ display: { xs: 'none', md: 'inline-flex' }, color: 'text.secondary' }}
+          >
+            Buscar
+          </Button>
+          <IconButton
+            onClick={() => setPaletaAbierta(true)}
+            aria-label="Buscar módulo"
+            sx={{ display: { xs: 'inline-flex', md: 'none' } }}
+          >
+            <SearchOutlinedIcon />
+          </IconButton>
+
+          <SelectorEmpresaPeriodo />
+
+          <Tooltip title={mode === 'dark' ? 'Tema claro' : 'Tema oscuro'}>
+            <IconButton
+              onClick={alternar}
+              aria-label={mode === 'dark' ? 'Activar tema claro' : 'Activar tema oscuro'}
               size="small"
             >
-              <Avatar
-                sx={{
-                  width: 34,
-                  height: 34,
-                  bgcolor: 'primary.main',
-                  fontSize: 13,
-                  fontWeight: 700,
-                }}
-              >
-                {iniciales}
-              </Avatar>
+              {mode === 'dark' ? <LightModeOutlinedIcon /> : <DarkModeOutlinedIcon />}
             </IconButton>
+          </Tooltip>
 
-            <IconButton
-              onClick={() => setDrawerOpen(true)}
-              aria-label="Abrir menú de navegación"
-              sx={{ display: { xs: 'inline-flex', md: 'none' } }}
+          <IconButton
+            onClick={(event) => setMenuAnchor(event.currentTarget)}
+            aria-label="Menú de usuario"
+            size="small"
+          >
+            <Avatar
+              sx={{
+                width: 34,
+                height: 34,
+                bgcolor: 'primary.main',
+                fontSize: 13,
+                fontWeight: 700,
+              }}
             >
-              <MenuIcon />
-            </IconButton>
-          </Toolbar>
-        </Container>
+              {iniciales}
+            </Avatar>
+          </IconButton>
+        </Toolbar>
       </AppBar>
 
       <Menu
@@ -328,7 +208,12 @@ export default function AppLayout() {
           </Typography>
         </Box>
         <Divider />
-        <MenuItem onClick={() => { setMenuAnchor(null); navigate('/app/cuenta') }}>
+        <MenuItem
+          onClick={() => {
+            setMenuAnchor(null)
+            navigate('/app/cuenta')
+          }}
+        >
           <LockResetIcon fontSize="small" sx={{ mr: 1 }} />
           Cambiar contraseña
         </MenuItem>
@@ -338,100 +223,60 @@ export default function AppLayout() {
         </MenuItem>
       </Menu>
 
-      <Drawer anchor="right" open={drawerOpen} onClose={() => setDrawerOpen(false)}>
-        <Box sx={{ width: 280, p: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Logo size={30} branding={branding} />
-            <IconButton onClick={() => setDrawerOpen(false)} aria-label="Cerrar menú">
-              <CloseIcon />
-            </IconButton>
-          </Box>
-          <Divider />
-          <List disablePadding aria-label="Navegación principal">
-            {items.map((item) => {
-              if (item.to === '/app/erp') {
-                return (
-                  <Box key={item.to}>
-                    <ListItemButton
-                      selected={isActive(item.to)}
-                      aria-expanded={erpAbierto}
-                      aria-controls="erp-submenu"
-                      onClick={() => setErpAbierto((abierto) => !abierto)}
-                      sx={{ borderRadius: 2, mb: 0.5 }}
-                    >
-                      <ListItemText primary={item.label} />
-                      <ExpandMoreIcon
-                        fontSize="small"
-                        sx={{
-                          transform: erpAbierto ? 'rotate(180deg)' : 'none',
-                          transition: 'transform 150ms ease',
-                        }}
-                      />
-                    </ListItemButton>
-                    <Collapse in={erpAbierto}>
-                      <List id="erp-submenu" disablePadding aria-label="Submenú ERP" sx={{ pl: 2 }}>
-                        {ERP_ITEMS.map((erpItem) => (
-                          <ListItemButton
-                            key={erpItem.to}
-                            selected={isActive(erpItem.to)}
-                            aria-current={isActive(erpItem.to) ? 'page' : undefined}
-                            onClick={() => navegar(erpItem.to)}
-                            sx={{ borderRadius: 2, mb: 0.5 }}
-                          >
-                            <ListItemText primary={erpItem.label} />
-                          </ListItemButton>
-                        ))}
-                      </List>
-                    </Collapse>
-                  </Box>
-                )
-              }
-              return (
-                <ListItemButton
-                  key={item.to}
-                  selected={isActive(item.to)}
-                  aria-current={isActive(item.to) ? 'page' : undefined}
-                  onClick={() => {
-                    navigate(item.to)
-                    setDrawerOpen(false)
-                  }}
-                  sx={{ borderRadius: 2, mb: 0.5 }}
-                >
-                  <ListItemText primary={item.label} />
-                </ListItemButton>
-              )
-            })}
-          </List>
-          <Divider />
-          <Box sx={{ px: 1 }}>
-            <Typography variant="subtitle2">{sesion?.username}</Typography>
-            <Typography variant="caption" color="text.secondary">
-              {roles || 'Sin rol'}
-            </Typography>
-          </Box>
-          <Button
-            color="inherit"
-            startIcon={<LockResetIcon />}
-            onClick={() => { setDrawerOpen(false); navigate('/app/cuenta') }}
-            sx={{ justifyContent: 'flex-start' }}
-          >
-            Cambiar contraseña
-          </Button>
-          <Button color="inherit" startIcon={<LogoutIcon />} onClick={onLogout} sx={{ justifyContent: 'flex-start' }}>
-            Salir
-          </Button>
-        </Box>
-      </Drawer>
+      <Box sx={{ display: 'flex', flexGrow: 1, minWidth: 0 }}>
+        <Drawer
+          variant="permanent"
+          open
+          sx={{
+            display: { xs: 'none', md: 'block' },
+            width: anchoSidebar,
+            flexShrink: 0,
+            transition: 'width 180ms ease',
+            '& .MuiDrawer-paper': {
+              width: anchoSidebar,
+              boxSizing: 'border-box',
+              position: 'sticky',
+              top: 64,
+              height: 'calc(100vh - 64px)',
+              borderRight: '1px solid',
+              borderColor: 'divider',
+              bgcolor: 'background.paper',
+              overflowX: 'hidden',
+              transition: 'width 180ms ease',
+            },
+          }}
+        >
+          <NavegacionLateral
+            colapsado={sidebarColapsado}
+            onExpandir={() => setSidebarColapsado(false)}
+          />
+        </Drawer>
 
-      <Box component="main" id="main-content" sx={{ flexGrow: 1, py: { xs: 3.5, md: 5 } }}>
-        <Container maxWidth="lg">
-          <Outlet />
-        </Container>
+        <Box
+          component="main"
+          id="main-content"
+          sx={{ flexGrow: 1, minWidth: 0, py: { xs: 3, md: 4 } }}
+        >
+          <Container maxWidth="lg">
+            <MigasPan />
+            <Outlet />
+          </Container>
+        </Box>
       </Box>
 
-      <Box component="footer" sx={{ borderTop: '1px solid', borderColor: (t) => t.palette.divider, py: 3 }}>
+      <Box
+        component="footer"
+        sx={{ borderTop: '1px solid', borderColor: (t) => t.palette.divider, py: 3 }}
+      >
         <Container maxWidth="lg">
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
+          <Box
+            sx={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 1,
+            }}
+          >
             <Typography variant="caption" color="text.secondary">
               MagnetixDIAN · ERP contable y facturación electrónica · Exógena DIAN
             </Typography>
@@ -446,6 +291,56 @@ export default function AppLayout() {
           </Box>
         </Container>
       </Box>
+
+      <Drawer
+        anchor="left"
+        open={drawerMovilAbierto}
+        onClose={() => setDrawerMovilAbierto(false)}
+      >
+        <Box sx={{ width: 288, p: 2, display: 'flex', flexDirection: 'column', height: '100%' }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Logo size={30} branding={branding} />
+            <IconButton onClick={() => setDrawerMovilAbierto(false)} aria-label="Cerrar menú">
+              <CloseIcon />
+            </IconButton>
+          </Box>
+          <Box sx={{ mt: 2 }}>
+            <SelectorEmpresaPeriodo enDrawer />
+          </Box>
+          <Divider sx={{ my: 2 }} />
+          <Box sx={{ flexGrow: 1, overflowY: 'auto', mx: -1 }}>
+            <NavegacionLateral onNavegar={() => setDrawerMovilAbierto(false)} />
+          </Box>
+          <Divider sx={{ my: 1 }} />
+          <Box sx={{ px: 1, pb: 1 }}>
+            <Typography variant="subtitle2">{sesion?.username}</Typography>
+            <Typography variant="caption" color="text.secondary">
+              {roles || 'Sin rol'}
+            </Typography>
+          </Box>
+          <Button
+            color="inherit"
+            startIcon={<LockResetIcon />}
+            onClick={() => {
+              setDrawerMovilAbierto(false)
+              navigate('/app/cuenta')
+            }}
+            sx={{ justifyContent: 'flex-start' }}
+          >
+            Cambiar contraseña
+          </Button>
+          <Button
+            color="inherit"
+            startIcon={<LogoutIcon />}
+            onClick={onLogout}
+            sx={{ justifyContent: 'flex-start' }}
+          >
+            Salir
+          </Button>
+        </Box>
+      </Drawer>
+
+      <PaletaComandos abierto={paletaAbierta} onCerrar={() => setPaletaAbierta(false)} />
     </Box>
   )
 }
