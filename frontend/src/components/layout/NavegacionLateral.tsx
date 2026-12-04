@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link as RouterLink, useLocation } from 'react-router-dom'
+import { hasRole, useAuth } from '../../features/auth/useAuth'
 import Box from '@mui/material/Box'
 import Collapse from '@mui/material/Collapse'
 import List from '@mui/material/List'
@@ -17,10 +18,16 @@ type Props = {
 }
 
 export default function NavegacionLateral({ colapsado = false, onNavegar, onExpandir }: Props) {
+  const { sesion } = useAuth()
   const location = useLocation()
   const [erpAbierto, setErpAbierto] = useState(() =>
     location.pathname.startsWith('/app/erp'),
   )
+
+  const items = NAVEGACION.filter((elemento) => {
+    if (!elemento.rol) return true
+    return hasRole(sesion, elemento.rol)
+  })
 
   useEffect(() => {
     setErpAbierto(location.pathname.startsWith('/app/erp'))
@@ -29,7 +36,7 @@ export default function NavegacionLateral({ colapsado = false, onNavegar, onExpa
   return (
     <Box component="nav" aria-label="Navegación lateral" sx={{ px: colapsado ? 1 : 1.5, py: 2 }}>
       <List disablePadding>
-        {NAVEGACION.map((elemento) => {
+        {items.map((elemento) => {
           const activo = esRutaActiva(elemento.to, location.pathname)
           const tieneHijos = Boolean(elemento.children?.length)
           const contenido = (

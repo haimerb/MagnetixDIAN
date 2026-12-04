@@ -8,6 +8,8 @@ vi.mock('../../features/auth/useAuth', () => ({
     sesion: { username: 'admin', roles: ['ROLE_ADMIN'] },
     logout: vi.fn(),
   }),
+  hasRole: (sesion: { roles: string[] } | null, rol: string) =>
+    sesion?.roles.includes(rol) ?? false,
 }))
 
 vi.mock('../../theme/useThemeMode', () => ({
@@ -89,8 +91,9 @@ describe('AppLayout', () => {
   it('abre el submenú ERP cuando la ruta es ERP y navega a un hijo', () => {
     renderLayout()
 
-    expect(screen.getByRole('link', { name: 'Compras' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('link', { name: 'Compras' }))
+    const submenuErp = screen.getByRole('list', { name: 'Submenú ERP' })
+    expect(within(submenuErp).getByRole('link', { name: 'Compras' })).toBeInTheDocument()
+    fireEvent.click(within(submenuErp).getByRole('link', { name: 'Compras' }))
 
     expect(screen.getByTestId('ruta')).toHaveTextContent('/app/erp/compras')
   })
@@ -98,10 +101,11 @@ describe('AppLayout', () => {
   it('cierra el submenú ERP al cambiar de ruta', async () => {
     renderLayout()
 
-    expect(screen.getByRole('link', { name: 'Compras' })).toBeInTheDocument()
+    const submenuErp = screen.getByRole('list', { name: 'Submenú ERP' })
+    expect(within(submenuErp).getByRole('link', { name: 'Compras' })).toBeInTheDocument()
     fireEvent.click(screen.getByText('Ir a facturación'))
     await waitFor(() =>
-      expect(screen.queryByRole('link', { name: 'Compras' })).not.toBeInTheDocument(),
+      expect(screen.queryByRole('list', { name: 'Submenú ERP' })).not.toBeInTheDocument(),
     )
   })
 

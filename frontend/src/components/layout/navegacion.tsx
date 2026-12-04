@@ -7,6 +7,7 @@ import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined'
 import FactCheckOutlinedIcon from '@mui/icons-material/FactCheckOutlined'
 import IntegrationInstructionsOutlinedIcon from '@mui/icons-material/IntegrationInstructionsOutlined'
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined'
+import LockResetOutlinedIcon from '@mui/icons-material/LockResetOutlined'
 import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined'
 import PointOfSaleOutlinedIcon from '@mui/icons-material/PointOfSaleOutlined'
 import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined'
@@ -22,6 +23,7 @@ export type EnlaceNavegacion = {
 export type ElementoNavegacion = EnlaceNavegacion & {
   icon: ReactNode
   children?: EnlaceNavegacion[]
+  rol?: string
 }
 
 export const NAVEGACION: ElementoNavegacion[] = [
@@ -55,10 +57,56 @@ export const NAVEGACION: ElementoNavegacion[] = [
       { to: '/app/erp/inventario', label: 'Inventario' },
       { to: '/app/erp/tesoreria', label: 'Tesorería' },
       { to: '/app/erp/nomina', label: 'Nómina' },
-      { to: '/app/erp/documentos-soporte', label: 'Documentos soporte' },
+      { to: '/app/erp/documentos-soporte', label: 'Documento Soporte' },
       { to: '/app/erp/exogena', label: 'Exógena' },
       { to: '/app/erp/integraciones', label: 'Integraciones' },
     ],
+  },
+  {
+    to: '/app/tesoreria',
+    label: 'Tesorería',
+    icon: <AccountBalanceWalletOutlinedIcon />,
+  },
+  {
+    to: '/app/ventas',
+    label: 'Ventas',
+    icon: <PointOfSaleOutlinedIcon />,
+  },
+  {
+    to: '/app/compras',
+    label: 'Compras',
+    icon: <ShoppingCartOutlinedIcon />,
+  },
+  {
+    to: '/app/inventario',
+    label: 'Inventario',
+    icon: <Inventory2OutlinedIcon />,
+  },
+  {
+    to: '/app/nomina',
+    label: 'Nómina',
+    icon: <PaymentsOutlinedIcon />,
+  },
+  {
+    to: '/app/documento-soporte',
+    label: 'Documento Soporte',
+    icon: <DescriptionOutlinedIcon />,
+  },
+  {
+    to: '/app/proyectos',
+    label: 'Proyectos',
+    icon: <WidgetsOutlinedIcon />,
+  },
+  {
+    to: '/app/reportes',
+    label: 'Reportes',
+    icon: <AssessmentOutlinedIcon />,
+  },
+  {
+    to: '/app/admin',
+    label: 'Admin',
+    icon: <LockResetOutlinedIcon />,
+    rol: 'ROLE_ADMIN',
   },
   {
     to: '/app/empresa',
