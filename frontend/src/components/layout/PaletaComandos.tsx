@@ -9,7 +9,7 @@ import ListItemText from '@mui/material/ListItemText'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined'
-import { hasRole, useAuth } from '../../features/auth/useAuth'
+import { usePermisos } from '../../features/auth/usePermisos'
 import { comandosNavegacion } from './navegacion'
 
 type Props = {
@@ -19,11 +19,11 @@ type Props = {
 
 export default function PaletaComandos({ abierto, onCerrar }: Props) {
   const navigate = useNavigate()
-  const { sesion } = useAuth()
+  const { hasRole } = usePermisos()
   const [busqueda, setBusqueda] = useState('')
   const comandos = useMemo(
-    () => comandosNavegacion().filter((comando) => !comando.rol || hasRole(sesion, comando.rol)),
-    [sesion],
+    () => comandosNavegacion().filter((comando) => !comando.rol || hasRole(comando.rol)),
+    [hasRole],
   )
 
   useEffect(() => {

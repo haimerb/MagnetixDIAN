@@ -13,12 +13,14 @@ import BrandingPage from './BrandingPage'
 import IntegracionesPage from './IntegracionesPage'
 import SuscripcionPage from './SuscripcionPage'
 import ExogenaAdminPanel from '../components/admin/ExogenaAdminPanel'
+import { usePermisos } from '../features/auth/usePermisos'
 
 type TabIdx = 'usuarios' | 'identidad' | 'integraciones' | 'suscripcion' | 'administracion' | 'exogena'
 type AdminTabIdx = 'empresas' | 'calendario' | 'envios' | 'auditoria'
 
 export default function AdminPage() {
-  const [tab, setTab] = useState<TabIdx>('usuarios')
+  const { isAdmin } = usePermisos()
+  const [tab, setTab] = useState<TabIdx>(isAdmin ? 'usuarios' : 'identidad')
   const [adminTab, setAdminTab] = useState<AdminTabIdx>('empresas')
   const [error, setError] = useState<string | null>(null)
 
@@ -33,20 +35,20 @@ export default function AdminPage() {
       {error && <Alert severity="error" onClose={() => setError(null)}>{error}</Alert>}
 
       <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable" allowScrollButtonsMobile aria-label="Secciones de empresa">
-        <Tab label="Usuarios" value="usuarios" />
+        {isAdmin && <Tab label="Usuarios" value="usuarios" />}
         <Tab label="Identidad visual" value="identidad" />
         <Tab label="Integraciones" value="integraciones" />
         <Tab label="Suscripción" value="suscripcion" />
-        <Tab label="Administración" value="administracion" />
-        <Tab label="Exógena" value="exogena" />
+        {isAdmin && <Tab label="Administración" value="administracion" />}
+        {isAdmin && <Tab label="Exógena" value="exogena" />}
       </Tabs>
 
-      {tab === 'usuarios' && <UsuariosPanel onError={setError} />}
+      {tab === 'usuarios' && isAdmin && <UsuariosPanel onError={setError} />}
       {tab === 'identidad' && <BrandingPage ocultarEncabezado />}
       {tab === 'integraciones' && <IntegracionesPage ocultarEncabezado />}
       {tab === 'suscripcion' && <SuscripcionPage ocultarEncabezado />}
-      {tab === 'exogena' && <ExogenaAdminPanel onError={setError} />}
-      {tab === 'administracion' && (
+      {tab === 'exogena' && isAdmin && <ExogenaAdminPanel onError={setError} />}
+      {tab === 'administracion' && isAdmin && (
         <Box sx={{ display: 'grid', gap: 2 }}>
           <Tabs value={adminTab} onChange={(_, v) => setAdminTab(v)} variant="scrollable" allowScrollButtonsMobile aria-label="Secciones de administración">
             <Tab label="Empresas" value="empresas" />
