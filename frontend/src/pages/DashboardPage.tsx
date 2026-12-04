@@ -64,7 +64,7 @@ const KPIS_VACIOS: Kpis = {
 }
 
 function saldoCaja(balance: BalanceComprobacion | null) {
-  if (!balance) return null
+  if (!balance || !Array.isArray(balance.cuentas)) return null
   const cuentas = balance.cuentas.filter((cuenta) => {
     const codigo = cuenta.codigo.toLowerCase()
     const nombre = cuenta.nombre.toLowerCase()
