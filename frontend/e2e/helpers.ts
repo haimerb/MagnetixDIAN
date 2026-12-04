@@ -199,6 +199,9 @@ export async function mockApi(page: Page) {
     if (ruta === '/empresas/1/branding' && metodo === 'GET') return responder(route, branding())
     if (ruta === '/admin/transmision' && metodo === 'GET') return responder(route, paginaVacia())
     if (ruta === '/admin/usuarios/paginado' && metodo === 'GET') return responder(route, paginaVacia())
+    if (ruta === '/admin/empresas' && metodo === 'GET') {
+      return responder(route, [{ id: 1, razonSocial: 'MagnetixDIAN SAS', nit: '900123456' }])
+    }
     if (ruta === '/admin/empresas/paginado' && metodo === 'GET') return responder(route, paginaVacia())
     if (ruta === '/admin/auditoria' && metodo === 'GET') return responder(route, paginaVacia())
     if (ruta.startsWith('/admin/calendario') && metodo === 'GET') return responder(route, [])

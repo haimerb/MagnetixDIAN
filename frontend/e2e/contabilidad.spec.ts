@@ -186,7 +186,7 @@ test.describe('Contabilidad', () => {
     await expect(page.getByRole('cell', { name: 'AS-12' })).toBeVisible()
     await expect(page.getByRole('cell', { name: '1105' })).toBeVisible()
 
-    await page.getByRole('button', { name: 'Conciliar' }).first().click()
+    await page.getByRole('button', { name: 'Conciliar' }).last().click()
 
     await expect(page.getByRole('heading', { name: 'Conciliación detallada' })).toBeVisible()
     await expect(page.getByText('Resultado de la conciliación')).toBeVisible()
