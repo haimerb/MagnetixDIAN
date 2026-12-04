@@ -1,6 +1,8 @@
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './features/auth/AuthProvider'
+import { EmpresaActivaProvider } from './features/auth/EmpresaActivaProvider'
+import RouteGuard from './features/auth/RouteGuard'
 import { useAuth } from './features/auth/useAuth'
 import AppLayout from './components/layout/AppLayout'
 import GlobalProgress from './components/layout/GlobalProgress'
@@ -71,7 +73,9 @@ export default function App() {
               path="/app"
               element={
                 <RequiereAuth>
-                  <AppLayout />
+                  <EmpresaActivaProvider>
+                    <AppLayout />
+                  </EmpresaActivaProvider>
                 </RequiereAuth>
               }
             >
@@ -94,6 +98,14 @@ export default function App() {
               <Route path="erp/inventario" element={<InventarioPage />} />
               <Route path="erp/tesoreria" element={<TesoreriaPage />} />
               <Route path="erp/integraciones" element={<IntegracionesPage />} />
+              <Route path="tesoreria" element={<TesoreriaPage />} />
+              <Route path="ventas" element={<VentasPage />} />
+              <Route path="compras" element={<ComprasPage />} />
+              <Route path="inventario" element={<InventarioPage />} />
+              <Route path="nomina" element={<NominaPage />} />
+              <Route path="documento-soporte" element={<DocumentoSoportePage />} />
+              <Route path="reportes" element={<ReportePage />} />
+              <Route path="proyectos" element={<Navigate to="/" replace />} />
               <Route path="branding" element={<Navigate to="/app/empresa" replace />} />
               <Route path="validacion/:medioId?" element={<ValidacionPage />} />
               <Route path="reporte/:medioId?" element={<ReportePage />} />
@@ -104,7 +116,7 @@ export default function App() {
               <Route path="facturacion/:id" element={<FacturaDetallePage />} />
               <Route path="suscripcion" element={<SuscripcionPage />} />
               <Route path="integraciones" element={<Navigate to="/app/empresa" replace />} />
-              <Route path="admin" element={<Navigate to="/app/empresa" replace />} />
+              <Route path="admin" element={<RouteGuard role="ROLE_ADMIN"><AdminPage /></RouteGuard>} />
               <Route path="empresa" element={<AdminPage />} />
               <Route path="cuenta" element={<CambiarPasswordPage />} />
             </Route>
