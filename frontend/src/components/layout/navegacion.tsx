@@ -26,6 +26,10 @@ export type ElementoNavegacion = EnlaceNavegacion & {
   rol?: string
 }
 
+export type ComandoNavegacion = EnlaceNavegacion & {
+  rol?: string
+}
+
 export const NAVEGACION: ElementoNavegacion[] = [
   {
     to: '/app',
@@ -136,9 +140,9 @@ export function esRutaActiva(to: string, pathname: string) {
   return pathname === to || pathname.startsWith(`${to}/`)
 }
 
-export function comandosNavegacion(): EnlaceNavegacion[] {
+export function comandosNavegacion(): ComandoNavegacion[] {
   return NAVEGACION.flatMap((elemento) => [
-    { to: elemento.to, label: elemento.label },
+    { to: elemento.to, label: elemento.label, ...(elemento.rol ? { rol: elemento.rol } : {}) },
     ...(elemento.children ?? []),
   ]).filter((enlace) => enlace.to !== '/app/erp')
 }
