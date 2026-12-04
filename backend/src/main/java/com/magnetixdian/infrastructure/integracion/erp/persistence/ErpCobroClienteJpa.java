@@ -14,6 +14,8 @@ public class ErpCobroClienteJpa extends ErpBaseJpa {
     private Long id;
     @Column(name = "pedido_id")
     private Long pedidoId;
+    @Column(name = "factura_id")
+    private Long facturaId;
     @Column(name = "cuenta_bancaria_id", nullable = false)
     private Long cuentaBancariaId;
     @Column(name = "cliente_id", length = 80)
@@ -33,6 +35,8 @@ public class ErpCobroClienteJpa extends ErpBaseJpa {
     public Long getId() { return id; }
     public Long getPedidoId() { return pedidoId; }
     public void setPedidoId(Long pedidoId) { this.pedidoId = pedidoId; }
+    public Long getFacturaId() { return facturaId; }
+    public void setFacturaId(Long facturaId) { this.facturaId = facturaId; }
     public Long getCuentaBancariaId() { return cuentaBancariaId; }
     public void setCuentaBancariaId(Long cuentaBancariaId) { this.cuentaBancariaId = cuentaBancariaId; }
     public String getClienteId() { return clienteId; }

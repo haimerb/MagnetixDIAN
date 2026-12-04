@@ -149,6 +149,15 @@ public class FacturaJpa {
     @Column(name = "fecha_validacion")
     private OffsetDateTime fechaValidacion;
 
+    @Column(name = "saldo_pendiente", precision = 18, scale = 2)
+    private BigDecimal saldoPendiente;
+
+    @Column(name = "factura_pagada", nullable = false)
+    private boolean facturaPagada = false;
+
+    @Column(name = "pago_id")
+    private Long pagoId;
+
     @Column(name = "usuario_creador")
     private Long usuarioCreador;
 
@@ -489,6 +498,30 @@ public class FacturaJpa {
 
     public void setFechaValidacion(OffsetDateTime fechaValidacion) {
         this.fechaValidacion = fechaValidacion;
+    }
+
+    public BigDecimal getSaldoPendiente() {
+        return saldoPendiente;
+    }
+
+    public void setSaldoPendiente(BigDecimal saldoPendiente) {
+        this.saldoPendiente = saldoPendiente;
+    }
+
+    public boolean isFacturaPagada() {
+        return facturaPagada;
+    }
+
+    public void setFacturaPagada(boolean facturaPagada) {
+        this.facturaPagada = facturaPagada;
+    }
+
+    public Long getPagoId() {
+        return pagoId;
+    }
+
+    public void setPagoId(Long pagoId) {
+        this.pagoId = pagoId;
     }
 
     public Long getUsuarioCreador() {
