@@ -8,7 +8,9 @@ import com.magnetixdian.application.ServicioReportesContables;
 import com.magnetixdian.interfaces.dto.AsientoContableDto;
 import com.magnetixdian.interfaces.dto.BalanceComprobacionDto;
 import com.magnetixdian.interfaces.dto.ConciliacionLineaDto;
+import com.magnetixdian.interfaces.dto.EstadoFinancieroComparativoDto;
 import com.magnetixdian.interfaces.dto.EstadoFinancieroDto;
+import com.magnetixdian.interfaces.dto.EstadoFinancieroNiifDto;
 import com.magnetixdian.interfaces.dto.FlujoEfectivoDto;
 import com.magnetixdian.interfaces.dto.MovimientoContableDto;
 import com.magnetixdian.interfaces.dto.PaginaDto;
@@ -184,6 +186,56 @@ class ContabilidadControllerTest {
     }
 
     @Test
+    void consultarBalanceGeneralNiif() throws Exception {
+        when(servicioReportes.balanceGeneralNiif(1L, LocalDate.of(2026, 3, 31)))
+                .thenReturn(new EstadoFinancieroNiifDto("Balance general NIIF",
+                        LocalDate.of(2026, 3, 31), new BigDecimal("1490.00"),
+                        new BigDecimal("190.00"), new BigDecimal("500.00"),
+                        new BigDecimal("690.00"), new BigDecimal("800.00"), true,
+                        new BigDecimal("1490.00"), BigDecimal.ZERO.setScale(2),
+                        new BigDecimal("190.00"), BigDecimal.ZERO.setScale(2), List.of()));
+
+        mockMvc.perform(get("/api/empresas/1/contabilidad/reportes/balance-general-niif")
+                        .param("fechaCorte", "2026-03-31"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalActivo").value(1490.00))
+                .andExpect(jsonPath("$.ecuacionCuadra").value(true));
+    }
+
+    @Test
+    void consultarBalanceGeneralComparativo() throws Exception {
+        when(servicioReportes.balanceGeneralComparativo(1L, null,
+                LocalDate.of(2026, 3, 31), null, LocalDate.of(2025, 3, 31)))
+                .thenReturn(new EstadoFinancieroComparativoDto("Balance general comparativo",
+                        null, LocalDate.of(2026, 3, 31), null, LocalDate.of(2025, 3, 31),
+                        List.of(), new BigDecimal("1490.00"), BigDecimal.ZERO.setScale(2)));
+
+        mockMvc.perform(get("/api/empresas/1/contabilidad/reportes/balance-general-comparativo")
+                        .param("fechaCorte", "2026-03-31"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalActual").value(1490.00))
+                .andExpect(jsonPath("$.totalComparativo").value(0.00));
+    }
+
+    @Test
+    void consultarEstadoResultadosComparativo() throws Exception {
+        when(servicioReportes.estadoResultadosComparativo(1L,
+                LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 31),
+                LocalDate.of(2025, 3, 1), LocalDate.of(2025, 3, 31)))
+                .thenReturn(new EstadoFinancieroComparativoDto("Estado de resultados comparativo",
+                        LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 31),
+                        LocalDate.of(2025, 3, 1), LocalDate.of(2025, 3, 31),
+                        List.of(), new BigDecimal("800.00"), BigDecimal.ZERO.setScale(2)));
+
+        mockMvc.perform(get("/api/empresas/1/contabilidad/reportes/estado-resultados-comparativo")
+                        .param("fechaDesde", "2026-03-01")
+                        .param("fechaHasta", "2026-03-31"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalActual").value(800.00))
+                .andExpect(jsonPath("$.totalComparativo").value(0.00));
+    }
+
+    @Test
     void consultarLibroMayor() throws Exception {
         when(servicioReportes.libroMayor(1L, LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 31),
                 "110505", 7L, 9L, 1, 10)).thenReturn(new PaginaDto<>(
@@ -271,7 +323,8 @@ class ContabilidadControllerTest {
     void exportarReporteContable() throws Exception {
         when(servicioExportacionReportes.exportar(eq(1L), eq("balance-general"), eq("pdf"),
                 nullable(LocalDate.class), nullable(LocalDate.class), eq(LocalDate.of(2026, 1, 31)),
-                nullable(String.class), nullable(Long.class), nullable(Long.class)))
+                nullable(String.class), nullable(Long.class), nullable(Long.class),
+                nullable(LocalDate.class), nullable(LocalDate.class), nullable(LocalDate.class)))
                 .thenReturn(new byte[]{'%', 'P', 'D', 'F', '-', '1'});
 
         mockMvc.perform(get("/api/empresas/1/contabilidad/reportes/balance-general/export")
@@ -284,6 +337,27 @@ class ContabilidadControllerTest {
                         .string("Content-Disposition", "attachment; filename=\"balance-general-1-2026-01-31.pdf\""))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().bytes(
                         new byte[]{'%', 'P', 'D', 'F', '-', '1'}));
+    }
+
+    @Test
+    void exportarReporteComparativoConFechaAnterior() throws Exception {
+        when(servicioExportacionReportes.exportar(eq(1L), eq("balance-general-comparativo"), eq("xlsx"),
+                nullable(LocalDate.class), nullable(LocalDate.class), eq(LocalDate.of(2026, 1, 31)),
+                nullable(String.class), nullable(Long.class), nullable(Long.class),
+                eq(LocalDate.of(2025, 1, 31)), nullable(LocalDate.class), nullable(LocalDate.class)))
+                .thenReturn(new byte[]{'X', 'L', 'S', 'X'});
+
+        mockMvc.perform(get("/api/empresas/1/contabilidad/reportes/balance-general-comparativo/export")
+                        .param("formato", "xlsx")
+                        .param("fechaCorte", "2026-01-31")
+                        .param("fechaComparativa", "2025-01-31"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Content-Type",
+                                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Content-Disposition",
+                                "attachment; filename=\"balance-general-comparativo-1-2026-01-31.xlsx\""));
     }
 
     @Test

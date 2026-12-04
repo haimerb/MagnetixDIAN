@@ -141,6 +141,14 @@ const COBROS = [
 ]
 
 async function responderDominios(page: Page) {
+  await page.route('**/api/admin/empresas', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([{ id: 1, razonSocial: 'Magnetix SAS', nit: '900123456' }]),
+    }),
+  )
+
   const responder = (ruta: string, get: unknown, post: unknown) =>
     page.route(`**/api/empresas/1/erp/${ruta}`, (route) =>
       route.fulfill({
@@ -162,7 +170,7 @@ async function responderDominios(page: Page) {
 
 async function abrirSubmenu(page: Page) {
   await page
-    .getByRole('navigation', { name: 'Navegación principal' })
+    .getByRole('navigation', { name: 'Navegación lateral' })
     .getByRole('button', { name: 'ERP', exact: true })
     .click()
 }
@@ -184,16 +192,21 @@ test.describe('ERP · dominios', () => {
       'Exógena',
       'Integraciones',
     ]) {
-      await expect(page.getByRole('menuitem', { name: etiqueta, exact: true })).toBeVisible()
+      await expect(
+        page.getByRole('list', { name: 'Submenú ERP' }).getByRole('link', { name: etiqueta, exact: true }),
+      ).toBeVisible()
     }
   })
 
   test('Compras abre desde el menú y muestra el estado contable', async ({ page }) => {
     await abrirSubmenu(page)
-    await page.getByRole('menuitem', { name: 'Compras', exact: true }).click()
+    await page
+      .getByRole('list', { name: 'Submenú ERP' })
+      .getByRole('link', { name: 'Compras', exact: true })
+      .click()
 
     await expect(page).toHaveURL(/\/app\/erp\/compras$/)
-    await expect(page.getByRole('menu')).toHaveCount(0)
+    await expect(page.getByRole('list', { name: 'Submenú ERP' })).toHaveCount(0)
     expect(await page.evaluate(() => document.body.style.overflow)).not.toBe('hidden')
     await expect(page.getByRole('heading', { name: 'Compras', exact: true, level: 1 })).toBeVisible()
     await expect(page.getByRole('cell', { name: 'OC-2026-001' })).toBeVisible()
@@ -203,10 +216,13 @@ test.describe('ERP · dominios', () => {
 
   test('Inventario abre desde el menú y muestra movimientos de bodega', async ({ page }) => {
     await abrirSubmenu(page)
-    await page.getByRole('menuitem', { name: 'Inventario', exact: true }).click()
+    await page
+      .getByRole('list', { name: 'Submenú ERP' })
+      .getByRole('link', { name: 'Inventario', exact: true })
+      .click()
 
     await expect(page).toHaveURL(/\/app\/erp\/inventario$/)
-    await expect(page.getByRole('menu')).toHaveCount(0)
+    await expect(page.getByRole('list', { name: 'Submenú ERP' })).toHaveCount(0)
     expect(await page.evaluate(() => document.body.style.overflow)).not.toBe('hidden')
     await expect(page.getByRole('heading', { name: 'Inventario', exact: true, level: 1 })).toBeVisible()
     await expect(page.getByRole('cell', { name: 'Laptop X1' })).toBeVisible()
@@ -216,10 +232,13 @@ test.describe('ERP · dominios', () => {
 
   test('Tesorería abre desde el menú y muestra ingresos y egresos', async ({ page }) => {
     await abrirSubmenu(page)
-    await page.getByRole('menuitem', { name: 'Tesorería', exact: true }).click()
+    await page
+      .getByRole('list', { name: 'Submenú ERP' })
+      .getByRole('link', { name: 'Tesorería', exact: true })
+      .click()
 
     await expect(page).toHaveURL(/\/app\/erp\/tesoreria$/)
-    await expect(page.getByRole('menu')).toHaveCount(0)
+    await expect(page.getByRole('list', { name: 'Submenú ERP' })).toHaveCount(0)
     expect(await page.evaluate(() => document.body.style.overflow)).not.toBe('hidden')
     await expect(page.getByRole('heading', { name: 'Tesorería', exact: true, level: 1 })).toBeVisible()
     await expect(page.getByRole('cell', { name: '#5' }).first()).toBeVisible()
@@ -231,12 +250,12 @@ test.describe('ERP · dominios', () => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.getByRole('button', { name: 'Abrir menú de navegación' }).click()
     await page
-      .getByRole('list', { name: 'Navegación principal' })
+      .getByRole('navigation', { name: 'Navegación lateral' })
       .getByRole('button', { name: 'ERP', exact: true })
       .click()
     await page
       .getByRole('list', { name: 'Submenú ERP' })
-      .getByRole('button', { name: 'Tesorería', exact: true })
+      .getByRole('link', { name: 'Tesorería', exact: true })
       .click()
 
     await expect(page).toHaveURL(/\/app\/erp\/tesoreria$/)
