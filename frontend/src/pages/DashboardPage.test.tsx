@@ -7,6 +7,11 @@ import {
   listarCuentasPuc,
   listarPeriodosContables,
   listarTarifasImpuesto,
+  listarCalendarioTributario,
+  obtenerArApAging,
+  obtenerBalanceComprobacion,
+  obtenerEstadoResultados,
+  obtenerFlujoEfectivo,
 } from '../api/client'
 import { useEmpresaActiva } from '../features/auth/useEmpresaActiva'
 import theme from '../theme/theme'
@@ -17,25 +22,34 @@ vi.mock('../api/client', () => ({
   listarCuentasPuc: vi.fn(),
   listarPeriodosContables: vi.fn(),
   listarTarifasImpuesto: vi.fn(),
+  listarCalendarioTributario: vi.fn(),
+  obtenerArApAging: vi.fn(),
+  obtenerBalanceComprobacion: vi.fn(),
+  obtenerEstadoResultados: vi.fn(),
+  obtenerFlujoEfectivo: vi.fn(),
 }))
 
 vi.mock('../features/auth/useEmpresaActiva', () => ({
   useEmpresaActiva: vi.fn(),
 }))
 
+vi.mock('../features/auth/usePermisos', () => ({
+  usePermisos: () => ({ isAdmin: true, hasRole: (rol: string) => rol === 'ROLE_ADMIN', sesion: null }),
+}))
+
 const periodoAbierto = {
   id: 1,
   empresaId: 1,
-  nombre: '2026-01',
-  fechaInicio: '2026-01-01',
-  fechaFin: '2026-01-31',
+  anio: 2026,
+  mes: 1,
+  fechaDesde: '2026-01-01',
+  fechaHasta: '2026-01-31',
   estado: 'ABIERTO',
 }
 
 const periodoCerrado = {
   ...periodoAbierto,
   id: 2,
-  nombre: '2025-12',
   estado: 'CERRADO',
 }
 
@@ -60,6 +74,16 @@ describe('DashboardPage', () => {
     ])
     vi.mocked(listarCuentasPuc).mockResolvedValue([{ id: 1 }, { id: 2 }, { id: 3 }] as never)
     vi.mocked(listarTarifasImpuesto).mockResolvedValue([{ id: 1 }, { id: 2 }] as never)
+    vi.mocked(listarCalendarioTributario).mockResolvedValue([])
+    vi.mocked(obtenerArApAging).mockResolvedValue({
+      ar: [],
+      ap: [],
+      totalesAr: { d0a30: 0, d31a60: 0, d61a90: 0, d90mas: 0, sinVencimiento: 0, total: 0 },
+      totalesAp: { d0a30: 0, d31a60: 0, d61a90: 0, d90mas: 0, sinVencimiento: 0, total: 0 },
+    })
+    vi.mocked(obtenerBalanceComprobacion).mockResolvedValue(null as never)
+    vi.mocked(obtenerEstadoResultados).mockResolvedValue(null as never)
+    vi.mocked(obtenerFlujoEfectivo).mockResolvedValue(null as never)
   })
 
   it('muestra KPIs reales y el progreso de onboarding', async () => {
@@ -71,7 +95,7 @@ describe('DashboardPage', () => {
     expect(screen.getByText('Tarifas de impuestos')).toBeTruthy()
     expect(screen.getByText('1 cerrado')).toBeTruthy()
     expect(screen.getByText('Onboarding completo. La empresa está lista para operar su contabilidad.')).toBeTruthy()
-    expect(listarTarifasImpuesto).toHaveBeenCalledWith(1, new Date().getFullYear())
+    expect(listarTarifasImpuesto).toHaveBeenCalledWith(1, 2026)
   })
 
   it('navega a cada paso del onboarding', async () => {

@@ -1501,6 +1501,42 @@ export async function obtenerFlujoEfectivo(empresaId: number, fechaDesde: string
   return data
 }
 
+export type ArApAgingLine = {
+  id: number
+  numero: string
+  terceroId: string | null
+  terceroNombre: string | null
+  fechaEmision: string
+  fechaVencimiento: string | null
+  total: number
+  pagos: number
+  saldoPendiente: number
+  bucket: string
+  facturaPagada: boolean
+  pagoId: number | null
+}
+
+export type ArApAgingBucket = {
+  d0a30: number
+  d31a60: number
+  d61a90: number
+  d90mas: number
+  sinVencimiento: number
+  total: number
+}
+
+export type ArApAging = {
+  ar: ArApAgingLine[]
+  ap: ArApAgingLine[]
+  totalesAr: ArApAgingBucket
+  totalesAp: ArApAgingBucket
+}
+
+export async function obtenerArApAging(empresaId: number) {
+  const { data } = await api.get<ArApAging>(`/empresas/${empresaId}/contabilidad/ar-ap-aging`)
+  return data
+}
+
 export async function exportarReporteContable(
   empresaId: number,
   reporte: ReporteContableExportable,

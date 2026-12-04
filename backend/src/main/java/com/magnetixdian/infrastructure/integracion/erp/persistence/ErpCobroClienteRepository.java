@@ -4,5 +4,6 @@ import java.util.List;
 import java.util.Optional;
 public interface ErpCobroClienteRepository extends JpaRepository<ErpCobroClienteJpa, Long> {
     List<ErpCobroClienteJpa> findByEmpresaIdOrderByFechaDescIdDesc(Long empresaId);
+    List<ErpCobroClienteJpa> findByFacturaId(Long facturaId);
     Optional<ErpCobroClienteJpa> findByIdAndEmpresaId(Long id, Long empresaId);
 }
