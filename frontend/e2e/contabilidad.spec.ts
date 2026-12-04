@@ -151,12 +151,12 @@ test.describe('Contabilidad', () => {
     )
 
     await loginAdmin(page)
-    await page.getByRole('button', { name: 'Contabilidad', exact: true }).click()
+    await page.getByRole('link', { name: 'Contabilidad', exact: true }).click()
     await expect(page).toHaveURL(/\/app\/contabilidad(?:\?.*)?$/)
     await expect(page.getByRole('heading', { name: 'Asientos contables' })).toBeVisible()
     await expect(page.getByRole('tab', { name: 'Exógena' })).toBeVisible()
 
-    await page.getByRole('button', { name: 'Asentar facturación' }).click()
+    await page.getByRole('link', { name: 'Asentar facturación' }).click()
     await expect(page).toHaveURL(/\/app\/contabilidad\/asentar-facturacion$/)
     await expect(page.getByRole('heading', { name: 'Asentar la facturación' })).toBeVisible()
   })
