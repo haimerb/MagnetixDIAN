@@ -132,7 +132,6 @@ export default function DashboardPage() {
       const fechaDesde = periodoElegido?.fechaDesde ?? `${anioPeriodo}-01-01`
       const fechaHasta = periodoElegido?.fechaHasta ?? `${anioPeriodo}-12-31`
       setPeriodos(periodosEmpresa)
-      setPeriodoSeleccionado(periodoElegido?.id ?? null)
 
       const [
         asientosRes,
