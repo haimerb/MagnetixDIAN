@@ -7,8 +7,12 @@ import com.magnetixdian.infrastructure.persistence.CuentaContableJpa;
 import com.magnetixdian.interfaces.dto.AsientoContableDto;
 import com.magnetixdian.interfaces.dto.AsientoContableLineaDto;
 import com.magnetixdian.interfaces.dto.BalanceComprobacionDto;
+import com.magnetixdian.interfaces.dto.CuentaComparativaDto;
+import com.magnetixdian.interfaces.dto.EstadoFinancieroComparativoDto;
 import com.magnetixdian.interfaces.dto.EstadoFinancieroDto;
+import com.magnetixdian.interfaces.dto.EstadoFinancieroNiifDto;
 import com.magnetixdian.interfaces.dto.FlujoEfectivoDto;
+import com.magnetixdian.interfaces.dto.GrupoEstadoComparativoDto;
 import com.magnetixdian.interfaces.dto.GrupoEstadoDto;
 import com.magnetixdian.interfaces.dto.MovimientoContableDto;
 import com.magnetixdian.interfaces.dto.PaginaDto;
@@ -25,15 +29,22 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional(readOnly = true)
 public class ServicioReportesContables {
 
     private static final Set<String> ESTADOS_VALIDOS = Set.of("CONTABILIZADO", "APROBADO", "CERRADO");
+    private static final Set<String> ACTIVO_CORRIENTE = Set.of("11", "12", "13", "14");
+    private static final Set<String> PASIVO_CORRIENTE = Set.of("21", "22", "23", "24");
     private static final int TAMANO_MAXIMO = 200;
     private static final BigDecimal CERO = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
 
@@ -181,6 +192,66 @@ public class ServicioReportesContables {
         return new EstadoFinancieroDto("Balance general", null, fechaCorte, grupos, totalActivos);
     }
 
+    public EstadoFinancieroNiifDto balanceGeneralNiif(Long empresaId, LocalDate fechaCorte) {
+        Map<String, CuentaContableJpa> cuentas = servicioPlanCuentas.asegurar(empresaId);
+        Map<String, BigDecimal> saldos = saldosPorCuenta(empresaId, null, fechaCorte);
+        Map<String, BigDecimal> saldosEjercicio = saldosPorCuenta(empresaId,
+                LocalDate.of(fechaCorte.getYear(), 1, 1), fechaCorte);
+
+        GrupoEstadoDto activoCorriente = grupoFiltrado("Activo corriente", cuentas, saldos,
+                cuenta -> "ACTIVO".equals(cuenta.getTipo())
+                        && ACTIVO_CORRIENTE.contains(prefijo(cuenta.getCodigo())));
+        GrupoEstadoDto activoNoCorriente = grupoFiltrado("Activo no corriente", cuentas, saldos,
+                cuenta -> "ACTIVO".equals(cuenta.getTipo())
+                        && !ACTIVO_CORRIENTE.contains(prefijo(cuenta.getCodigo())));
+        GrupoEstadoDto pasivoCorriente = grupoFiltrado("Pasivo corriente", cuentas, saldos,
+                cuenta -> "PASIVO".equals(cuenta.getTipo())
+                        && PASIVO_CORRIENTE.contains(prefijo(cuenta.getCodigo())));
+        GrupoEstadoDto pasivoNoCorriente = grupoFiltrado("Pasivo no corriente", cuentas, saldos,
+                cuenta -> "PASIVO".equals(cuenta.getTipo())
+                        && !PASIVO_CORRIENTE.contains(prefijo(cuenta.getCodigo())));
+        GrupoEstadoDto patrimonio = grupoFiltrado("Patrimonio", cuentas, saldos,
+                cuenta -> "PATRIMONIO".equals(cuenta.getTipo()));
+        GrupoEstadoDto ingresos = grupoFiltrado("Ingresos", cuentas, saldosEjercicio,
+                cuenta -> "INGRESO".equals(cuenta.getTipo()));
+        GrupoEstadoDto gastos = grupoFiltrado("Gastos", cuentas, saldosEjercicio,
+                cuenta -> "EGRESO".equals(cuenta.getTipo()));
+
+        BigDecimal totalActivo = activoCorriente.total().add(activoNoCorriente.total());
+        BigDecimal totalPasivo = pasivoCorriente.total().add(pasivoNoCorriente.total());
+        BigDecimal totalPatrimonio = patrimonio.total();
+        BigDecimal totalPasivoPatrimonio = totalPasivo.add(totalPatrimonio);
+        BigDecimal resultadoEjercicio = ingresos.total().subtract(gastos.total());
+        boolean ecuacionCuadra = totalActivo.compareTo(totalPasivoPatrimonio.add(resultadoEjercicio)) == 0;
+
+        return new EstadoFinancieroNiifDto("Balance general NIIF", fechaCorte,
+                totalActivo, totalPasivo, totalPatrimonio, totalPasivoPatrimonio, resultadoEjercicio,
+                ecuacionCuadra, activoCorriente.total(), activoNoCorriente.total(),
+                pasivoCorriente.total(), pasivoNoCorriente.total(),
+                List.of(activoCorriente, activoNoCorriente, pasivoCorriente, pasivoNoCorriente, patrimonio));
+    }
+
+    public EstadoFinancieroComparativoDto balanceGeneralComparativo(Long empresaId,
+                                                                    LocalDate desdeActual,
+                                                                    LocalDate hastaActual,
+                                                                    LocalDate desdeComparativo,
+                                                                    LocalDate hastaComparativo) {
+        return comparar("Balance general comparativo", desdeActual, hastaActual,
+                desdeComparativo, hastaComparativo,
+                balanceGeneral(empresaId, hastaActual), balanceGeneral(empresaId, hastaComparativo));
+    }
+
+    public EstadoFinancieroComparativoDto estadoResultadosComparativo(Long empresaId,
+                                                                      LocalDate fechaDesde,
+                                                                      LocalDate fechaHasta,
+                                                                      LocalDate fechaDesdeComparativa,
+                                                                      LocalDate fechaHastaComparativa) {
+        return comparar("Estado de resultados comparativo", fechaDesde, fechaHasta,
+                fechaDesdeComparativa, fechaHastaComparativa,
+                estadoResultados(empresaId, fechaDesde, fechaHasta),
+                estadoResultados(empresaId, fechaDesdeComparativa, fechaHastaComparativa));
+    }
+
     public EstadoFinancieroDto estadoResultados(Long empresaId, LocalDate fechaDesde, LocalDate fechaHasta) {
         Map<String, CuentaContableJpa> cuentas = servicioPlanCuentas.asegurar(empresaId);
         Map<String, BigDecimal> saldos = saldosPorCuenta(empresaId, fechaDesde, fechaHasta);
@@ -262,6 +333,100 @@ public class ServicioReportesContables {
             total = total.add(saldo);
         }
         return new GrupoEstadoDto(nombre, filas, total);
+    }
+
+    private GrupoEstadoDto grupoFiltrado(String nombre, Map<String, CuentaContableJpa> cuentas,
+                                         Map<String, BigDecimal> saldos,
+                                         Predicate<CuentaContableJpa> filtro) {
+        List<SaldoCuentaDto> filas = new ArrayList<>();
+        BigDecimal total = CERO;
+        for (CuentaContableJpa cuenta : cuentas.values().stream()
+                .filter(filtro)
+                .sorted(Comparator.comparing(CuentaContableJpa::getCodigo)).toList()) {
+            BigDecimal saldo = saldos.getOrDefault(cuenta.getCodigo(), CERO);
+            if (saldo.signum() == 0) {
+                continue;
+            }
+            filas.add(new SaldoCuentaDto(cuenta.getCodigo(), cuenta.getNombre(), cuenta.getTipo(),
+                    cuenta.getNaturaleza(), CERO, CERO, CERO, saldo));
+            total = total.add(saldo);
+        }
+        return new GrupoEstadoDto(nombre, filas, total);
+    }
+
+    private EstadoFinancieroComparativoDto comparar(String titulo,
+                                                    LocalDate desdeActual,
+                                                    LocalDate hastaActual,
+                                                    LocalDate desdeComparativo,
+                                                    LocalDate hastaComparativo,
+                                                    EstadoFinancieroDto actual,
+                                                    EstadoFinancieroDto comparativo) {
+        Map<String, GrupoEstadoDto> actualPorNombre = actual.grupos().stream()
+                .collect(Collectors.toMap(GrupoEstadoDto::nombre, grupo -> grupo,
+                        (primero, segundo) -> primero, LinkedHashMap::new));
+        Map<String, GrupoEstadoDto> comparativoPorNombre = comparativo.grupos().stream()
+                .collect(Collectors.toMap(GrupoEstadoDto::nombre, grupo -> grupo,
+                        (primero, segundo) -> primero, LinkedHashMap::new));
+
+        LinkedHashSet<String> nombres = new LinkedHashSet<>(actualPorNombre.keySet());
+        nombres.addAll(comparativoPorNombre.keySet());
+
+        List<GrupoEstadoComparativoDto> grupos = nombres.stream()
+                .map(nombre -> compararGrupo(nombre, actualPorNombre.get(nombre),
+                        comparativoPorNombre.get(nombre)))
+                .toList();
+
+        return new EstadoFinancieroComparativoDto(titulo, desdeActual, hastaActual,
+                desdeComparativo, hastaComparativo, grupos, total(actual), total(comparativo));
+    }
+
+    private GrupoEstadoComparativoDto compararGrupo(String nombre,
+                                                    GrupoEstadoDto actual,
+                                                    GrupoEstadoDto comparativo) {
+        Map<String, SaldoCuentaDto> cuentasActual = indexar(actual);
+        Map<String, SaldoCuentaDto> cuentasComparativo = indexar(comparativo);
+        TreeSet<String> codigos = new TreeSet<>(cuentasActual.keySet());
+        codigos.addAll(cuentasComparativo.keySet());
+
+        List<CuentaComparativaDto> filas = codigos.stream()
+                .map(codigo -> {
+                    SaldoCuentaDto filaActual = cuentasActual.get(codigo);
+                    SaldoCuentaDto filaComparativa = cuentasComparativo.get(codigo);
+                    String nombreCuenta = filaActual != null ? filaActual.nombre() : filaComparativa.nombre();
+                    return new CuentaComparativaDto(codigo, nombreCuenta,
+                            saldoFinal(filaActual), saldoFinal(filaComparativa));
+                })
+                .toList();
+
+        return new GrupoEstadoComparativoDto(nombre, filas, total(actual), total(comparativo));
+    }
+
+    private static Map<String, SaldoCuentaDto> indexar(GrupoEstadoDto grupo) {
+        if (grupo == null) {
+            return Map.of();
+        }
+        return grupo.cuentas().stream()
+                .collect(Collectors.toMap(SaldoCuentaDto::codigo, cuenta -> cuenta,
+                        (primero, segundo) -> primero, LinkedHashMap::new));
+    }
+
+    private static BigDecimal total(GrupoEstadoDto grupo) {
+        return grupo == null ? CERO : grupo.total();
+    }
+
+    private static BigDecimal total(EstadoFinancieroDto estado) {
+        return estado == null ? CERO : estado.total();
+    }
+
+    private static BigDecimal saldoFinal(SaldoCuentaDto cuenta) {
+        return cuenta == null ? CERO : cuenta.saldoFinal();
+    }
+
+    private static String prefijo(String codigo) {
+        if (codigo == null) {
+            return "";
+        }
+        return codigo.length() >= 2 ? codigo.substring(0, 2) : codigo;
     }
 
     private List<AsientoContableJpa> asientosOrdenados(Long empresaId, LocalDate fechaDesde, LocalDate fechaHasta) {

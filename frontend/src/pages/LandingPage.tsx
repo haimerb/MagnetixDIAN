@@ -91,7 +91,7 @@ export default function LandingPage() {
         component="header"
         sx={{
           background: (t) =>
-            `linear-gradient(150deg, ${t.palette.primary.dark}, ${t.palette.primary.main} 58%, ${t.palette.primary.light})`,
+            `linear-gradient(150deg, ${t.palette.hero.dark}, ${t.palette.hero.main})`,
           color: 'common.white',
         }}
       >
