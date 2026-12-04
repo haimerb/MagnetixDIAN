@@ -1,6 +1,5 @@
 import { Navigate } from 'react-router-dom'
-import { useAuth } from './useAuth'
-import { hasRole } from './useAuth'
+import { usePermisos } from './usePermisos'
 
 type Props = {
   role?: string
@@ -8,8 +7,8 @@ type Props = {
 }
 
 export default function RouteGuard({ role, children }: Props) {
-  const { sesion } = useAuth()
+  const { sesion, hasRole } = usePermisos()
   if (!sesion) return <Navigate to="/login" replace />
-  if (role && !hasRole(sesion, role)) return <Navigate to="/" replace />
+  if (role && !hasRole(role)) return <Navigate to="/" replace />
   return <>{children}</>
 }
