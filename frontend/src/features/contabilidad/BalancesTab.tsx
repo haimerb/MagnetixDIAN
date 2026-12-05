@@ -20,11 +20,13 @@ import {
   obtenerBalanceGeneralNiif,
   obtenerEstadoResultados,
   obtenerEstadoResultadosComparativo,
+  obtenerEstadoResultadosNiif,
   obtenerFlujoEfectivo,
   type BalanceComprobacion,
   type EstadoFinanciero,
   type EstadoFinancieroComparativo,
   type EstadoFinancieroNiif,
+  type EstadoResultadosNiif,
   type FiltrosReporteContable,
   type FlujoEfectivo,
   type FormatoExportacionContable,
@@ -47,6 +49,7 @@ type TipoBalance =
   | 'generalNiif'
   | 'generalComparativo'
   | 'resultados'
+  | 'resultadosNiif'
   | 'resultadosComparativo'
   | 'flujo'
 
@@ -56,6 +59,7 @@ const REPORTE_POR_TIPO: Record<TipoBalance, ReporteContableExportable> = {
   generalNiif: 'balance-general-niif',
   generalComparativo: 'balance-general-comparativo',
   resultados: 'estado-resultados',
+  resultadosNiif: 'estado-resultados-niif',
   resultadosComparativo: 'estado-resultados-comparativo',
   flujo: 'flujo-efectivo',
 }
@@ -108,6 +112,7 @@ export default function BalancesTab({ empresaId, cargandoEmpresa }: BalancesTabP
   const [comprobacion, setComprobacion] = useState<BalanceComprobacion | null>(null)
   const [estado, setEstado] = useState<EstadoFinanciero | null>(null)
   const [niif, setNiif] = useState<EstadoFinancieroNiif | null>(null)
+  const [resultadosNiif, setResultadosNiif] = useState<EstadoResultadosNiif | null>(null)
   const [comparativo, setComparativo] = useState<EstadoFinancieroComparativo | null>(null)
   const [flujo, setFlujo] = useState<FlujoEfectivo | null>(null)
   const [cargando, setCargando] = useState(true)
@@ -159,6 +164,8 @@ export default function BalancesTab({ empresaId, cargandoEmpresa }: BalancesTabP
         setComparativo(await obtenerBalanceGeneralComparativo(empresaId, fechaHasta))
       } else if (tipo === 'resultados') {
         setEstado(await obtenerEstadoResultados(empresaId, fechaDesde, fechaHasta))
+      } else if (tipo === 'resultadosNiif') {
+        setResultadosNiif(await obtenerEstadoResultadosNiif(empresaId, fechaDesde, fechaHasta))
       } else if (tipo === 'resultadosComparativo') {
         setComparativo(await obtenerEstadoResultadosComparativo(empresaId, fechaDesde, fechaHasta))
       } else {
@@ -188,7 +195,7 @@ export default function BalancesTab({ empresaId, cargandoEmpresa }: BalancesTabP
           saldoFinal: money(cuenta.saldoFinal),
         },
       }))
-    : (estado?.grupos ?? niif?.grupos ?? []).flatMap((grupo) =>
+    : (estado?.grupos ?? niif?.grupos ?? resultadosNiif?.grupos ?? []).flatMap((grupo) =>
         grupo.cuentas.map((cuenta) => ({
           id: `${grupo.nombre}-${cuenta.codigo}`,
           celdas: {
@@ -246,7 +253,9 @@ export default function BalancesTab({ empresaId, cargandoEmpresa }: BalancesTabP
     ? (comprobacion?.totalSaldoFinal ?? 0)
     : tipo === 'generalNiif'
       ? (niif?.totalActivo ?? 0)
-      : esComparativo(tipo)
+      : tipo === 'resultadosNiif'
+        ? (resultadosNiif?.resultadoEjercicio ?? 0)
+        : esComparativo(tipo)
         ? (comparativo?.totalActual ?? 0)
         : (estado?.total ?? flujo?.neto ?? 0)
 
@@ -273,6 +282,7 @@ export default function BalancesTab({ empresaId, cargandoEmpresa }: BalancesTabP
                 <MenuItem value="generalNiif">Balance general NIIF</MenuItem>
                 <MenuItem value="generalComparativo">Balance general comparativo</MenuItem>
                 <MenuItem value="resultados">Estado de resultados</MenuItem>
+                <MenuItem value="resultadosNiif">Estado de resultados NIIF</MenuItem>
                 <MenuItem value="resultadosComparativo">Estado de resultados comparativo</MenuItem>
                 <MenuItem value="flujo">Flujo de efectivo</MenuItem>
               </Select>
@@ -360,6 +370,26 @@ export default function BalancesTab({ empresaId, cargandoEmpresa }: BalancesTabP
                 label={niif.ecuacionCuadra ? 'Ecuación cuadra' : 'Ecuación no cuadra'}
               />
             </Stack>
+          </Alert>
+        </>
+      ) : tipo === 'resultadosNiif' && resultadosNiif ? (
+        <>
+          <Grid container spacing={2}>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+              <StatCard tone="primary" label="Ingresos operacionales" value={money(resultadosNiif.totalIngresosOperacionales)} icon={<BalanceOutlinedIcon />} />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+              <StatCard tone="warning" label="Utilidad bruta" value={money(resultadosNiif.utilidadBruta)} />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+              <StatCard tone="info" label="Utilidad operacional" value={money(resultadosNiif.utilidadOperacional)} />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+              <StatCard tone="success" label="Resultado del ejercicio" value={money(resultadosNiif.resultadoEjercicio)} />
+            </Grid>
+          </Grid>
+          <Alert severity="info">
+            Utilidad bruta = ingresos operacionales − costo de ventas · Utilidad operacional = utilidad bruta − gastos operacionales
           </Alert>
         </>
       ) : (

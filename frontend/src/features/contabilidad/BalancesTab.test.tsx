@@ -8,6 +8,7 @@ import {
   obtenerBalanceGeneralComparativo,
   obtenerBalanceGeneralNiif,
   obtenerEstadoResultadosComparativo,
+  obtenerEstadoResultadosNiif,
 } from '../../api/client'
 import theme from '../../theme/theme'
 import BalancesTab from './BalancesTab'
@@ -19,6 +20,7 @@ vi.mock('../../api/client', () => ({
   obtenerBalanceGeneralComparativo: vi.fn(),
   obtenerBalanceGeneralNiif: vi.fn(),
   obtenerEstadoResultados: vi.fn(),
+  obtenerEstadoResultadosNiif: vi.fn(),
   obtenerEstadoResultadosComparativo: vi.fn(),
   obtenerFlujoEfectivo: vi.fn(),
 }))
@@ -62,6 +64,24 @@ const niif = {
   grupos: [{ nombre: 'Activo corriente', cuentas: [cuenta], total: 1490 }],
 }
 
+const resultadosNiif = {
+  titulo: 'Estado de resultados NIIF',
+  fechaDesde: '2026-01-01',
+  fechaHasta: '2026-01-31',
+  totalIngresos: 1000,
+  totalIngresosOperacionales: 1000,
+  totalCostoVentas: 400,
+  utilidadBruta: 600,
+  totalGastosOperacionales: 100,
+  utilidadOperacional: 500,
+  totalGastosNoOperacionales: 50,
+  resultadoEjercicio: 450,
+  grupos: [
+    { nombre: 'Ingresos operacionales', cuentas: [cuenta], total: 1000 },
+    { nombre: 'Costo de ventas', cuentas: [], total: 400 },
+  ],
+}
+
 const comparativo = {
   titulo: 'Balance general comparativo',
   desdeActual: '2026-01-01',
@@ -99,6 +119,7 @@ describe('BalancesTab', () => {
     vi.mocked(obtenerBalanceComprobacion).mockResolvedValue(comprobacion)
     vi.mocked(obtenerBalanceGeneralNiif).mockResolvedValue(niif)
     vi.mocked(obtenerBalanceGeneralComparativo).mockResolvedValue(comparativo)
+    vi.mocked(obtenerEstadoResultadosNiif).mockResolvedValue(resultadosNiif)
     vi.mocked(obtenerEstadoResultadosComparativo).mockResolvedValue(comparativo)
     vi.mocked(exportarReporteContable).mockResolvedValue(new Blob(['ok']))
   })
@@ -120,6 +141,18 @@ describe('BalancesTab', () => {
     expect(screen.getByText('Resultado del ejercicio')).toBeTruthy()
     expect(screen.getByText(/1\.490/)).toBeTruthy()
     expect(obtenerBalanceGeneralNiif).toHaveBeenCalledWith(1, expect.any(String))
+  })
+
+  it('muestra utilidad bruta y operacional del estado de resultados NIIF', async () => {
+    renderTab()
+    await screen.findByText('Caja')
+
+    await elegirReporte('Estado de resultados NIIF')
+
+    expect(await screen.findByText('Utilidad bruta')).toBeTruthy()
+    expect(screen.getByText('Utilidad operacional')).toBeTruthy()
+    expect(screen.getAllByText('Ingresos operacionales').length).toBeGreaterThan(0)
+    expect(obtenerEstadoResultadosNiif).toHaveBeenCalledWith(1, expect.any(String), expect.any(String))
   })
 
   it('muestra columnas actual y anterior en comparativos', async () => {

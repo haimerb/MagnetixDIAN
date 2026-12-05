@@ -1039,6 +1039,21 @@ export type EstadoFinancieroNiif = {
   grupos: GrupoEstado[]
 }
 
+export type EstadoResultadosNiif = {
+  titulo: string
+  fechaDesde: string | null
+  fechaHasta: string | null
+  totalIngresos: number
+  totalIngresosOperacionales: number
+  totalCostoVentas: number
+  utilidadBruta: number
+  totalGastosOperacionales: number
+  utilidadOperacional: number
+  totalGastosNoOperacionales: number
+  resultadoEjercicio: number
+  grupos: GrupoEstado[]
+}
+
 export type CuentaComparativa = {
   codigo: string
   nombre: string
@@ -1392,6 +1407,7 @@ export type ReporteContableExportable =
   | 'balance-general-niif'
   | 'balance-general-comparativo'
   | 'estado-resultados'
+  | 'estado-resultados-niif'
   | 'estado-resultados-comparativo'
   | 'flujo-efectivo'
 
@@ -1451,6 +1467,18 @@ export async function obtenerEstadoResultados(
   const filtros: FiltrosReporteContable = { fechaDesde, fechaHasta }
   const { data } = await api.get<EstadoFinanciero>(
     `/empresas/${empresaId}/contabilidad/reportes/estado-resultados?${paramsReporte(filtros)}`,
+  )
+  return data
+}
+
+export async function obtenerEstadoResultadosNiif(
+  empresaId: number,
+  fechaDesde: string,
+  fechaHasta: string,
+) {
+  const filtros: FiltrosReporteContable = { fechaDesde, fechaHasta }
+  const { data } = await api.get<EstadoResultadosNiif>(
+    `/empresas/${empresaId}/contabilidad/reportes/estado-resultados-niif?${paramsReporte(filtros)}`,
   )
   return data
 }
