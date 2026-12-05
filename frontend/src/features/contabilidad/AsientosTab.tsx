@@ -251,6 +251,8 @@ export default function AsientosTab({ empresaId, cargandoEmpresa }: AsientosTabP
           minWidth={1040}
           tituloVacio="Sin asientos contables"
           descripcionVacio="Todavía no hay asientos generados para esta empresa."
+          paginar
+          filasPorPagina={25}
           onSeleccionar={(id) => setSeleccionado(Number(String(id).split('-')[0]))}
           seleccionado={seleccionado}
         />

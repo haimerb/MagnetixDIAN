@@ -101,7 +101,7 @@ export default function CatalogosTab({ empresaId, cargandoEmpresa, titulo, descr
         </Stack>
       </SectionCard>
       <SectionCard title="Cuentas" subtitle={`${cuentasFiltradas.length} de ${cuentas.length} cuentas`} padded={false}>
-        <TablaDatos ariaLabel="Plan único de cuentas" columnas={COLUMNAS} filas={filas} cargando={buscando || cargandoEmpresa} minWidth={760} tituloVacio="Sin cuentas" descripcionVacio="No hay cuentas para la empresa activa." />
+        <TablaDatos ariaLabel="Plan único de cuentas" columnas={COLUMNAS} filas={filas} cargando={buscando || cargandoEmpresa} minWidth={760} tituloVacio="Sin cuentas" descripcionVacio="No hay cuentas para la empresa activa." paginar filasPorPagina={25} />
       </SectionCard>
     </Box>
   )
