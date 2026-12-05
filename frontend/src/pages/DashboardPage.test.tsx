@@ -123,6 +123,15 @@ describe('DashboardPage', () => {
     expect(screen.getByText('Configurar impuestos')).toBeTruthy()
   })
 
+  it('tolera respuestas vacías sin romper las gráficas', async () => {
+    vi.mocked(obtenerArApAging).mockResolvedValue([] as never)
+    vi.mocked(obtenerEstadoResultados).mockResolvedValue([] as never)
+    renderDashboard()
+
+    expect(await screen.findByText('Panel Principal')).toBeTruthy()
+    expect(screen.queryByRole('img', { name: 'Cartera por cobrar y por pagar por rango de vencimiento' })).toBeNull()
+  })
+
   it('muestra el error cuando falla la carga de indicadores', async () => {
     vi.mocked(listarCuentasPuc).mockRejectedValue(new Error('fallo'))
     renderDashboard()
