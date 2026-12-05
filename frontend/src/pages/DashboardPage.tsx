@@ -32,6 +32,7 @@ import type {
   FlujoEfectivo,
   PeriodoContable,
 } from '../api/client'
+import GraficoBarras, { type TonoGrafico } from '../components/ui/GraficoBarras'
 import PageHeader from '../components/ui/PageHeader'
 import StatCard from '../components/ui/StatCard'
 import OnboardingContable, {
@@ -52,6 +53,8 @@ const RESUMEN_VACIO: ResumenOnboarding = {
 type Kpis = {
   caja: number | null
   flujoNeto: number | null
+  ingresos: number | null
+  egresos: number | null
   utilidad: number | null
   arApAging: ArApAging | null
 }
@@ -59,9 +62,20 @@ type Kpis = {
 const KPIS_VACIOS: Kpis = {
   caja: null,
   flujoNeto: null,
+  ingresos: null,
+  egresos: null,
   utilidad: null,
   arApAging: null,
 }
+
+function totalPorPatron(resultados: EstadoFinanciero | null, patron: RegExp): number | null {
+  if (!resultados || !Array.isArray(resultados.grupos)) return null
+  const grupos = resultados.grupos.filter((grupo) => patron.test(grupo.nombre))
+  if (grupos.length === 0) return null
+  return grupos.reduce((total, grupo) => total + grupo.total, 0)
+}
+
+const TONOS_RESUMEN: TonoGrafico[] = ['success', 'error', 'info', 'primary']
 
 function saldoCaja(balance: BalanceComprobacion | null) {
   if (!balance || !Array.isArray(balance.cuentas)) return null
@@ -215,6 +229,8 @@ export default function DashboardPage() {
       setKpis({
         caja: saldoCaja(balance),
         flujoNeto: flujo?.neto ?? null,
+        ingresos: totalPorPatron(resultados, /ingreso/i),
+        egresos: totalPorPatron(resultados, /costo|gasto/i),
         utilidad: resultados?.total ?? null,
         arApAging,
       })
@@ -229,6 +245,8 @@ export default function DashboardPage() {
 
   const valorCargando = <Skeleton width={48} height={40} />
   const valor = (numero: number | null) => (numero == null ? '—' : money(numero))
+  const datosAging =
+    kpis.arApAging?.totalesAr && kpis.arApAging?.totalesAp ? kpis.arApAging : null
 
   return (
     <Box component="section" sx={{ display: 'grid', gap: 3 }}>
@@ -342,6 +360,54 @@ export default function DashboardPage() {
             />
           </Grid>
         </Grid>
+      )}
+      {mostrarContabilidad && !cargandoContabilidad && kpis.ingresos != null && (
+        <GraficoBarras
+          titulo="Ingresos, egresos, utilidad y caja"
+          ariaLabel="Resumen financiero del periodo"
+          etiquetas={['Ingresos', 'Egresos', 'Utilidad', 'Caja']}
+          series={[
+            {
+              nombre: 'Periodo',
+              tono: 'primary',
+              valores: [kpis.ingresos, kpis.egresos ?? 0, kpis.utilidad ?? 0, kpis.caja ?? 0],
+            },
+          ]}
+          tonosPorEtiqueta={TONOS_RESUMEN}
+          formatearValor={(valor) => money(Math.round(valor))}
+        />
+      )}
+      {mostrarContabilidad && !cargandoContabilidad && datosAging && (
+        <GraficoBarras
+          titulo="Cartera por vencimiento"
+          ariaLabel="Cartera por cobrar y por pagar por rango de vencimiento"
+          etiquetas={['0-30', '31-60', '61-90', '90+', 'Sin vencimiento']}
+          series={[
+            {
+              nombre: 'Por cobrar',
+              tono: 'info',
+              valores: [
+                datosAging.totalesAr.d0a30,
+                datosAging.totalesAr.d31a60,
+                datosAging.totalesAr.d61a90,
+                datosAging.totalesAr.d90mas,
+                datosAging.totalesAr.sinVencimiento,
+              ],
+            },
+            {
+              nombre: 'Por pagar',
+              tono: 'warning',
+              valores: [
+                datosAging.totalesAp.d0a30,
+                datosAging.totalesAp.d31a60,
+                datosAging.totalesAp.d61a90,
+                datosAging.totalesAp.d90mas,
+                datosAging.totalesAp.sinVencimiento,
+              ],
+            },
+          ]}
+          formatearValor={(valor) => money(Math.round(valor))}
+        />
       )}
       {mostrarContabilidad && calendario.length > 0 && (
         <Alert severity="info">
