@@ -245,6 +245,8 @@ export default function DashboardPage() {
 
   const valorCargando = <Skeleton width={48} height={40} />
   const valor = (numero: number | null) => (numero == null ? '—' : money(numero))
+  const datosAging =
+    kpis.arApAging?.totalesAr && kpis.arApAging?.totalesAp ? kpis.arApAging : null
 
   return (
     <Box component="section" sx={{ display: 'grid', gap: 3 }}>
@@ -375,7 +377,7 @@ export default function DashboardPage() {
           formatearValor={(valor) => money(Math.round(valor))}
         />
       )}
-      {mostrarContabilidad && !cargandoContabilidad && kpis.arApAging && (
+      {mostrarContabilidad && !cargandoContabilidad && datosAging && (
         <GraficoBarras
           titulo="Cartera por vencimiento"
           ariaLabel="Cartera por cobrar y por pagar por rango de vencimiento"
@@ -385,22 +387,22 @@ export default function DashboardPage() {
               nombre: 'Por cobrar',
               tono: 'info',
               valores: [
-                kpis.arApAging.totalesAr.d0a30,
-                kpis.arApAging.totalesAr.d31a60,
-                kpis.arApAging.totalesAr.d61a90,
-                kpis.arApAging.totalesAr.d90mas,
-                kpis.arApAging.totalesAr.sinVencimiento,
+                datosAging.totalesAr.d0a30,
+                datosAging.totalesAr.d31a60,
+                datosAging.totalesAr.d61a90,
+                datosAging.totalesAr.d90mas,
+                datosAging.totalesAr.sinVencimiento,
               ],
             },
             {
               nombre: 'Por pagar',
               tono: 'warning',
               valores: [
-                kpis.arApAging.totalesAp.d0a30,
-                kpis.arApAging.totalesAp.d31a60,
-                kpis.arApAging.totalesAp.d61a90,
-                kpis.arApAging.totalesAp.d90mas,
-                kpis.arApAging.totalesAp.sinVencimiento,
+                datosAging.totalesAp.d0a30,
+                datosAging.totalesAp.d31a60,
+                datosAging.totalesAp.d61a90,
+                datosAging.totalesAp.d90mas,
+                datosAging.totalesAp.sinVencimiento,
               ],
             },
           ]}
