@@ -18,6 +18,7 @@ import com.magnetixdian.interfaces.dto.CuentaComparativaDto;
 import com.magnetixdian.interfaces.dto.EstadoFinancieroComparativoDto;
 import com.magnetixdian.interfaces.dto.EstadoFinancieroDto;
 import com.magnetixdian.interfaces.dto.EstadoFinancieroNiifDto;
+import com.magnetixdian.interfaces.dto.EstadoResultadosNiifDto;
 import com.magnetixdian.interfaces.dto.FlujoEfectivoDto;
 import com.magnetixdian.interfaces.dto.GrupoEstadoComparativoDto;
 import com.magnetixdian.interfaces.dto.GrupoEstadoDto;
@@ -83,6 +84,8 @@ public class ServicioExportacionReportes {
             case "balance-general-comparativo" -> exportarBalanceGeneralComparativo(empresaId, formatoNormalizado,
                     fechaCorte, fechaComparativa);
             case "estado-resultados" -> exportarEstadoResultados(empresaId, formatoNormalizado, fechaDesde, fechaHasta);
+            case "estado-resultados-niif" -> exportarEstadoResultadosNiif(empresaId, formatoNormalizado,
+                    fechaDesde, fechaHasta);
             case "estado-resultados-comparativo" -> exportarEstadoResultadosComparativo(empresaId,
                     formatoNormalizado, fechaDesde, fechaHasta, fechaDesdeComparativa, fechaHastaComparativa);
             case "flujo-efectivo" -> exportarFlujoEfectivo(empresaId, formatoNormalizado, fechaDesde, fechaHasta);
@@ -175,6 +178,42 @@ public class ServicioExportacionReportes {
     private byte[] exportarEstadoResultados(Long empresaId, String formato, LocalDate fechaDesde, LocalDate fechaHasta) {
         EstadoFinancieroDto estado = servicioReportes.estadoResultados(empresaId, fechaDesde, fechaHasta);
         return exportarEstadoFinanciero(estado, formato, subtituloRango(fechaDesde, fechaHasta));
+    }
+
+    private byte[] exportarEstadoResultadosNiif(Long empresaId, String formato, LocalDate fechaDesde,
+                                                LocalDate fechaHasta) {
+        EstadoResultadosNiifDto estado = servicioReportes.estadoResultadosNiif(empresaId, fechaDesde, fechaHasta);
+        String titulo = estado.titulo() == null ? "Estado de resultados NIIF" : estado.titulo();
+        String subtitulo = subtituloRango(fechaDesde, fechaHasta);
+        List<String> cabeceras = List.of("Grupo", "Código", "Nombre", "Tipo", "Naturaleza",
+                "Saldo inicial", "Débito", "Crédito", "Saldo final");
+        List<List<Object>> filas = new ArrayList<>();
+        List<GrupoEstadoDto> grupos = estado.grupos() == null ? List.of() : estado.grupos();
+        for (GrupoEstadoDto grupo : grupos) {
+            List<SaldoCuentaDto> cuentas = grupo.cuentas() == null ? List.of() : grupo.cuentas();
+            for (SaldoCuentaDto c : cuentas) {
+                filas.add(Arrays.asList(grupo.nombre(), c.codigo(), c.nombre(), c.tipo(), c.naturaleza(),
+                        c.saldoInicial(), c.debito(), c.credito(), c.saldoFinal()));
+            }
+            filas.add(Arrays.asList(grupo.nombre(), "TOTAL", "", "", "", null, null, null, grupo.total()));
+        }
+        filas.add(Arrays.asList("RESUMEN", "Ingresos operacionales", "", "", "", null, null, null,
+                estado.totalIngresosOperacionales()));
+        filas.add(Arrays.asList("RESUMEN", "Costo de ventas", "", "", "", null, null, null,
+                estado.totalCostoVentas()));
+        filas.add(Arrays.asList("RESUMEN", "Utilidad bruta", "", "", "", null, null, null,
+                estado.utilidadBruta()));
+        filas.add(Arrays.asList("RESUMEN", "Gastos operacionales", "", "", "", null, null, null,
+                estado.totalGastosOperacionales()));
+        filas.add(Arrays.asList("RESUMEN", "Utilidad operacional", "", "", "", null, null, null,
+                estado.utilidadOperacional()));
+        filas.add(Arrays.asList("RESUMEN", "Gastos no operacionales", "", "", "", null, null, null,
+                estado.totalGastosNoOperacionales()));
+        filas.add(Arrays.asList("RESUMEN", "Resultado del ejercicio", "", "", "", null, null, null,
+                estado.resultadoEjercicio()));
+        return FORMATO_XLSX.equals(formato)
+                ? xlsx(titulo, cabeceras, filas)
+                : pdf(titulo, subtitulo, cabeceras, filas, true);
     }
 
     private byte[] exportarBalanceGeneralNiif(Long empresaId, String formato, LocalDate fechaCorte) {

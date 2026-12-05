@@ -34,6 +34,7 @@ import com.magnetixdian.interfaces.dto.SolicitudTerceroDto;
 import com.magnetixdian.interfaces.dto.TerceroContableDto;
 import com.magnetixdian.interfaces.dto.EstadoFinancieroNiifDto;
 import com.magnetixdian.interfaces.dto.EstadoFinancieroComparativoDto;
+import com.magnetixdian.interfaces.dto.EstadoResultadosNiifDto;
 import com.magnetixdian.security.AutorizacionEmpresa;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -338,6 +339,16 @@ public class ContabilidadController {
             Authentication authentication) {
         autorizacion.verificar(empresaId, authentication);
         return ResponseEntity.ok(servicioReportes.estadoResultados(empresaId, fechaDesde, fechaHasta));
+    }
+
+    @GetMapping("/reportes/estado-resultados-niif")
+    public ResponseEntity<EstadoResultadosNiifDto> estadoResultadosNiif(
+            @PathVariable Long empresaId,
+            @RequestParam("fechaDesde") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaDesde,
+            @RequestParam("fechaHasta") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaHasta,
+            Authentication authentication) {
+        autorizacion.verificar(empresaId, authentication);
+        return ResponseEntity.ok(servicioReportes.estadoResultadosNiif(empresaId, fechaDesde, fechaHasta));
     }
 
     @GetMapping("/reportes/flujo-efectivo")

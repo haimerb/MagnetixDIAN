@@ -11,6 +11,7 @@ import com.magnetixdian.interfaces.dto.CuentaComparativaDto;
 import com.magnetixdian.interfaces.dto.EstadoFinancieroComparativoDto;
 import com.magnetixdian.interfaces.dto.EstadoFinancieroDto;
 import com.magnetixdian.interfaces.dto.EstadoFinancieroNiifDto;
+import com.magnetixdian.interfaces.dto.EstadoResultadosNiifDto;
 import com.magnetixdian.interfaces.dto.FlujoEfectivoDto;
 import com.magnetixdian.interfaces.dto.GrupoEstadoComparativoDto;
 import com.magnetixdian.interfaces.dto.GrupoEstadoDto;
@@ -261,6 +262,30 @@ public class ServicioReportesContables {
                 List.of(ingresos, gastos), ingresos.total().subtract(gastos.total()));
     }
 
+    public EstadoResultadosNiifDto estadoResultadosNiif(Long empresaId, LocalDate fechaDesde, LocalDate fechaHasta) {
+        Map<String, CuentaContableJpa> cuentas = servicioPlanCuentas.asegurar(empresaId);
+        Map<String, BigDecimal> saldos = saldosPorCuenta(empresaId, fechaDesde, fechaHasta);
+        GrupoEstadoDto ingresos = grupo("Ingresos", "INGRESO", cuentas, saldos);
+        GrupoEstadoDto gastos = grupo("Gastos", "EGRESO", cuentas, saldos);
+        GrupoEstadoDto ingresosOperacionales = grupoFiltrado("Ingresos operacionales", cuentas, saldos,
+                cuenta -> "INGRESO".equals(cuenta.getTipo()) && clase(cuenta.getCodigo()).equals("4"));
+        GrupoEstadoDto costoVentas = grupoFiltrado("Costo de ventas", cuentas, saldos,
+                cuenta -> "EGRESO".equals(cuenta.getTipo()) && clase(cuenta.getCodigo()).equals("5"));
+        GrupoEstadoDto gastosOperacionales = grupoFiltrado("Gastos operacionales", cuentas, saldos,
+                cuenta -> "EGRESO".equals(cuenta.getTipo()) && clase(cuenta.getCodigo()).equals("6"));
+        GrupoEstadoDto gastosNoOperacionales = grupoFiltrado("Gastos no operacionales", cuentas, saldos,
+                cuenta -> "EGRESO".equals(cuenta.getTipo())
+                        && !Set.of("5", "6").contains(clase(cuenta.getCodigo())));
+        BigDecimal utilidadBruta = ingresosOperacionales.total().subtract(costoVentas.total());
+        BigDecimal utilidadOperacional = utilidadBruta.subtract(gastosOperacionales.total());
+        BigDecimal resultadoEjercicio = ingresos.total().subtract(gastos.total());
+        return new EstadoResultadosNiifDto("Estado de resultados NIIF", fechaDesde, fechaHasta,
+                ingresos.total(), ingresosOperacionales.total(), costoVentas.total(), utilidadBruta,
+                gastosOperacionales.total(), utilidadOperacional, gastosNoOperacionales.total(),
+                resultadoEjercicio,
+                List.of(ingresosOperacionales, costoVentas, gastosOperacionales, gastosNoOperacionales));
+    }
+
     public FlujoEfectivoDto flujoEfectivo(Long empresaId, LocalDate fechaDesde, LocalDate fechaHasta) {
         List<MovimientoContableDto> movimientos = new ArrayList<>();
         BigDecimal entradas = CERO;
@@ -427,6 +452,13 @@ public class ServicioReportesContables {
             return "";
         }
         return codigo.length() >= 2 ? codigo.substring(0, 2) : codigo;
+    }
+
+    private static String clase(String codigo) {
+        if (codigo == null || codigo.isEmpty()) {
+            return "";
+        }
+        return codigo.substring(0, 1);
     }
 
     private List<AsientoContableJpa> asientosOrdenados(Long empresaId, LocalDate fechaDesde, LocalDate fechaHasta) {

@@ -9,6 +9,7 @@ import com.magnetixdian.interfaces.dto.BalanceComprobacionDto;
 import com.magnetixdian.interfaces.dto.EstadoFinancieroComparativoDto;
 import com.magnetixdian.interfaces.dto.EstadoFinancieroDto;
 import com.magnetixdian.interfaces.dto.EstadoFinancieroNiifDto;
+import com.magnetixdian.interfaces.dto.EstadoResultadosNiifDto;
 import com.magnetixdian.interfaces.dto.FlujoEfectivoDto;
 import com.magnetixdian.interfaces.dto.GrupoEstadoComparativoDto;
 import com.magnetixdian.interfaces.dto.MovimientoContableDto;
@@ -176,6 +177,26 @@ class ServicioReportesContablesTest {
     }
 
     @Test
+    void estadoResultadosNiifClasificaCostoGastosYResultado() {
+        when(asientoRepository.findByEmpresaIdOrderByFechaDescIdDesc(1L))
+                .thenReturn(List.of(asientoNiif()));
+        when(servicioPlanCuentas.asegurar(1L)).thenReturn(cuentasNiif());
+
+        EstadoResultadosNiifDto resultado = servicio.estadoResultadosNiif(1L,
+                LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 31));
+
+        assertEquals(new BigDecimal("1000.00"), resultado.totalIngresos());
+        assertEquals(new BigDecimal("1000.00"), resultado.totalIngresosOperacionales());
+        assertEquals(new BigDecimal("400.00"), resultado.totalCostoVentas());
+        assertEquals(new BigDecimal("600.00"), resultado.utilidadBruta());
+        assertEquals(new BigDecimal("100.00"), resultado.totalGastosOperacionales());
+        assertEquals(new BigDecimal("500.00"), resultado.utilidadOperacional());
+        assertEquals(new BigDecimal("50.00"), resultado.totalGastosNoOperacionales());
+        assertEquals(new BigDecimal("450.00"), resultado.resultadoEjercicio());
+        assertEquals(4, resultado.grupos().size());
+    }
+
+    @Test
     void flujoEfectivoCalculaEntradasSalidasYNeto() {
         when(asientoRepository.findByEmpresaIdOrderByFechaDescIdDesc(1L))
                 .thenReturn(List.of(asiento2(), asiento1(), asiento0()));
@@ -205,6 +226,31 @@ class ServicioReportesContablesTest {
         cuentas.put("420505", cuenta("420505", "Ventas", "INGRESO", "ACREEDORA"));
         cuentas.put("610505", cuenta("610505", "Gastos", "EGRESO", "DEUDORA"));
         return cuentas;
+    }
+
+    private static Map<String, CuentaContableJpa> cuentasNiif() {
+        Map<String, CuentaContableJpa> cuentas = new LinkedHashMap<>();
+        cuentas.put("110505", cuenta("110505", "Caja", "ACTIVO", "DEUDORA"));
+        cuentas.put("130505", cuenta("130505", "Clientes", "ACTIVO", "DEUDORA"));
+        cuentas.put("413505", cuenta("413505", "Ventas", "INGRESO", "ACREEDORA"));
+        cuentas.put("519505", cuenta("519505", "Costo de ventas", "EGRESO", "DEUDORA"));
+        cuentas.put("619505", cuenta("619505", "Gastos operativos", "EGRESO", "DEUDORA"));
+        cuentas.put("729505", cuenta("729505", "Gastos no operacionales", "EGRESO", "DEUDORA"));
+        return cuentas;
+    }
+
+    private static AsientoContableJpa asientoNiif() {
+        Map<String, CuentaContableJpa> cuentas = cuentasNiif();
+        AsientoContableJpa asiento = asiento(10L, "AS-1-202603-0010", LocalDate.of(2026, 3, 15));
+        asiento.agregarLinea(linea(1, cuentas.get("130505"), "1000", "0", null, null));
+        asiento.agregarLinea(linea(2, cuentas.get("413505"), "0", "1000", null, null));
+        asiento.agregarLinea(linea(3, cuentas.get("519505"), "400", "0", null, null));
+        asiento.agregarLinea(linea(4, cuentas.get("110505"), "0", "400", null, null));
+        asiento.agregarLinea(linea(5, cuentas.get("619505"), "100", "0", null, null));
+        asiento.agregarLinea(linea(6, cuentas.get("110505"), "0", "100", null, null));
+        asiento.agregarLinea(linea(7, cuentas.get("729505"), "50", "0", null, null));
+        asiento.agregarLinea(linea(8, cuentas.get("110505"), "0", "50", null, null));
+        return asiento;
     }
 
     private static CuentaContableJpa cuenta(String codigo, String nombre, String tipo, String naturaleza) {
