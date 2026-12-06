@@ -2139,6 +2139,21 @@ export type ExistenciaInventarioErp = {
   updatedAt: string
 }
 
+export type TrasladoInventarioErpRequest = {
+  bodegaOrigen: string
+  bodegaDestino: string
+  productoId: string
+  descripcion: string | null
+  cantidad: number
+  fecha: string
+  observaciones: string | null
+}
+
+export type TrasladoInventarioErp = {
+  salida: MovimientoInventarioErp
+  entrada: MovimientoInventarioErp
+}
+
 export type CuentaBancariaErpRequest = {
   banco: string
   numeroCuenta: string
@@ -2569,6 +2584,17 @@ export async function registrarMovimientoInventarioErp(
 
 export async function listarExistenciasErp(empresaId: number) {
   const { data } = await api.get<ExistenciaInventarioErp[]>(`/empresas/${empresaId}/erp/inventario/existencias`)
+  return data
+}
+
+export async function trasladarInventarioErp(
+  empresaId: number,
+  solicitud: TrasladoInventarioErpRequest,
+) {
+  const { data } = await api.post<TrasladoInventarioErp>(
+    `/empresas/${empresaId}/erp/inventario/traslados`,
+    solicitud,
+  )
   return data
 }
 
