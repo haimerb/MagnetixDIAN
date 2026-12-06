@@ -47,14 +47,19 @@ describe('ComprasPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(listarComprasErp).mockResolvedValue([
-      { id: 7, numero: 'C-7', proveedorId: '9001', proveedorNombre: 'ACME', fecha: '2026-01-01', estado: 'BORRADOR', total: 1190000 },
+      {
+        id: 7, empresaId: 1, numero: 'C-7', proveedorId: '9001', proveedorNombre: 'ACME',
+        fecha: '2026-01-01', estado: 'BORRADOR', subtotal: 1000000, impuestos: 190000,
+        total: 1190000, observaciones: null, createdAt: '2026-01-01', updatedAt: '2026-01-01',
+      },
     ])
     vi.mocked(listarRecepcionesErp).mockResolvedValue([])
     vi.mocked(listarExistenciasErp).mockResolvedValue([
-      { productoId: 'P-1', bodega: 'Principal', existencia: 10, costoPromedio: 1000 },
+      { empresaId: 1, productoId: 'P-1', bodega: 'Principal', existencia: 10, costoPromedio: 1000, updatedAt: '2026-01-01' },
     ])
     vi.mocked(recibirCompraErp).mockResolvedValue({
-      id: 1, numero: 'R-1', compraId: 7, bodega: 'Principal', estado: 'REGISTRADA', total: 1000, fecha: '2026-01-01',
+      id: 1, empresaId: 1, numero: 'R-1', compraId: 7, bodega: 'Principal', estado: 'REGISTRADA',
+      total: 7500, fecha: '2026-01-01', observaciones: null, createdAt: '2026-01-01', updatedAt: '2026-01-01', lineas: [],
     })
   })
 
