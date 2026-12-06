@@ -171,6 +171,25 @@ async function responderDominios(page: Page) {
   await responder('compras/recepciones', RECEPCIONES, RECEPCIONES[0])
   await responder('inventario/movimientos', INVENTARIO, INVENTARIO[0])
   await responder('inventario/existencias', EXISTENCIAS, EXISTENCIAS[0])
+  await page.route('**/api/empresas/1/erp/inventario/traslados', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        salida: { ...INVENTARIO[0], tipo: 'SALIDA', existenciaNueva: 25, referenciaTipo: 'TRASLADO' },
+        entrada: {
+          ...INVENTARIO[0],
+          id: 22,
+          bodega: 'Bodega secundaria',
+          tipo: 'ENTRADA',
+          existenciaAnterior: 0,
+          existenciaNueva: 5,
+          referenciaTipo: 'TRASLADO',
+          referenciaId: '21',
+        },
+      }),
+    }),
+  )
   await responder('tesoreria/movimientos', TESORERIA, TESORERIA[0])
   await responder('tesoreria/cuentas-bancarias', CUENTAS, CUENTAS[0])
   await responder('tesoreria/pagos-proveedor', PAGOS, PAGOS[0])
@@ -289,6 +308,18 @@ test.describe('ERP · dominios', () => {
     await page.getByRole('button', { name: 'Registrar movimiento' }).click()
 
     await expect(page.getByText('Movimiento ENTRADA registrado. Saldo: 30.')).toBeVisible()
+  })
+
+  test('Fase 2 · Inventario traslada existencias entre bodegas', async ({ page }) => {
+    await page.goto('/app/erp/inventario')
+    await page.getByLabel('Bodega origen').fill('Principal')
+    await page.getByLabel('Bodega destino').fill('Bodega secundaria')
+    await page.getByRole('combobox', { name: 'Producto a trasladar' }).fill('PROD-2')
+    await page.getByRole('combobox', { name: 'Producto a trasladar' }).press('Enter')
+    await page.getByLabel('Cantidad a trasladar').fill('5')
+    await page.getByRole('button', { name: 'Registrar traslado' }).click()
+
+    await expect(page.getByText('Traslado registrado. Saldo en Bodega secundaria: 5.')).toBeVisible()
   })
 
   test('Fase 2 · Tesorería crea cuenta, paga y cobra', async ({ page }) => {

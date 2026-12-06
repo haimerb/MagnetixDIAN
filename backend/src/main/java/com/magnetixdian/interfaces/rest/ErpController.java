@@ -93,6 +93,12 @@ public class ErpController {
         return ResponseEntity.ok(inventario.registrarMovimiento(empresaId, request));
     }
 
+    @PostMapping("/inventario/traslados")
+    public ResponseEntity<TrasladoInventarioDto> trasladarInventario(@PathVariable Long empresaId, @RequestBody TrasladoInventarioRequestDto request, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(inventario.trasladar(empresaId, request));
+    }
+
     @GetMapping("/inventario/movimientos")
     public ResponseEntity<List<MovimientoInventarioDto>> listarMovimientos(@PathVariable Long empresaId, @RequestParam(required = false) String bodega, Authentication auth) {
         autorizacion.verificar(empresaId, auth);

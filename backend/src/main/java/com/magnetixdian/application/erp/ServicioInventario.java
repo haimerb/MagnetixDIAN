@@ -10,6 +10,8 @@ import com.magnetixdian.infrastructure.integracion.erp.persistence.ErpInventario
 import com.magnetixdian.interfaces.dto.erp.ExistenciaInventarioDto;
 import com.magnetixdian.interfaces.dto.erp.MovimientoInventarioDto;
 import com.magnetixdian.interfaces.dto.erp.MovimientoInventarioRequestDto;
+import com.magnetixdian.interfaces.dto.erp.TrasladoInventarioDto;
+import com.magnetixdian.interfaces.dto.erp.TrasladoInventarioRequestDto;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -91,6 +93,32 @@ public class ServicioInventario {
         return toDto(guardado);
     }
 
+    @Transactional
+    public TrasladoInventarioDto trasladar(Long empresaId, TrasladoInventarioRequestDto request) {
+        if (request == null) throw new IllegalArgumentException("Solicitud requerida");
+        String origen = requerido(request.bodegaOrigen(), "bodega origen");
+        String destino = requerido(request.bodegaDestino(), "bodega destino");
+        if (origen.equalsIgnoreCase(destino)) throw new IllegalArgumentException("Las bodegas deben ser diferentes");
+        String productoId = requerido(request.productoId(), "producto");
+        if (request.cantidad() == null || request.cantidad().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Cantidad debe ser mayor a cero");
+        }
+        ErpInventarioSaldoJpa saldoOrigen = saldos.findByEmpresaIdAndBodegaAndProductoId(empresaId, origen, productoId)
+                .orElseThrow(() -> new IllegalArgumentException("No hay existencias en la bodega origen"));
+        BigDecimal costoPromedio = escalarCosto(saldoOrigen.getCostoPromedio());
+        LocalDate fecha = request.fecha() == null ? LocalDate.now() : request.fecha();
+        String descripcion = request.descripcion();
+        String observaciones = request.observaciones();
+
+        MovimientoInventarioDto salida = registrarMovimiento(empresaId, new MovimientoInventarioRequestDto(
+                TipoMovimientoInventario.SALIDA.name(), origen, productoId, descripcion, request.cantidad(),
+                costoPromedio, fecha, "TRASLADO", null, observaciones));
+        MovimientoInventarioDto entrada = registrarMovimiento(empresaId, new MovimientoInventarioRequestDto(
+                TipoMovimientoInventario.ENTRADA.name(), destino, productoId, descripcion, request.cantidad(),
+                costoPromedio, fecha, "TRASLADO", String.valueOf(salida.id()), observaciones));
+        return new TrasladoInventarioDto(salida, entrada);
+    }
+
     @Transactional(readOnly = true)
     public List<MovimientoInventarioDto> listarMovimientos(Long empresaId, String bodega) {
         List<ErpInventarioMovimientoJpa> lista = bodega == null || bodega.isBlank()
@@ -118,6 +146,11 @@ public class ServicioInventario {
         if ("ENTRADA".equalsIgnoreCase(request.tipo()) && (request.costoUnitario() == null || request.costoUnitario().compareTo(BigDecimal.ZERO) < 0)) {
             throw new IllegalArgumentException("Costo unitario inválido");
         }
+    }
+
+    private String requerido(String valor, String campo) {
+        if (valor == null || valor.isBlank()) throw new IllegalArgumentException("Campo requerido: " + campo);
+        return valor.trim();
     }
 
     private ErpInventarioSaldoJpa nuevoSaldo(Long empresaId, String bodega, String productoId) {
