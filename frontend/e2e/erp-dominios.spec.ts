@@ -303,8 +303,8 @@ test.describe('ERP · dominios', () => {
 
   test('Fase 2 · Inventario registra una entrada', async ({ page }) => {
     await page.goto('/app/erp/inventario')
-    await page.getByRole('combobox', { name: 'Producto' }).fill('PROD-2')
-    await page.getByRole('combobox', { name: 'Producto' }).press('Enter')
+    await page.getByRole('combobox', { name: 'Producto', exact: true }).fill('PROD-2')
+    await page.getByRole('combobox', { name: 'Producto', exact: true }).press('Enter')
     await page.getByRole('button', { name: 'Registrar movimiento' }).click()
 
     await expect(page.getByText('Movimiento ENTRADA registrado. Saldo: 30.')).toBeVisible()
@@ -314,8 +314,8 @@ test.describe('ERP · dominios', () => {
     await page.goto('/app/erp/inventario')
     await page.getByLabel('Bodega origen').fill('Principal')
     await page.getByLabel('Bodega destino').fill('Bodega secundaria')
-    await page.getByRole('combobox', { name: 'Producto a trasladar' }).fill('PROD-2')
-    await page.getByRole('combobox', { name: 'Producto a trasladar' }).press('Enter')
+    await page.getByRole('combobox', { name: 'Producto del traslado' }).fill('PROD-2')
+    await page.getByRole('combobox', { name: 'Producto del traslado' }).press('Enter')
     await page.getByLabel('Cantidad a trasladar').fill('5')
     await page.getByRole('button', { name: 'Registrar traslado' }).click()
 

@@ -244,7 +244,7 @@ export default function InventarioPage() {
           </Grid>
           <Grid size={{ xs: 12, md: 2 }}>
             <SelectorProducto
-              label="Producto a trasladar"
+              label="Producto del traslado"
               opciones={productos}
               value={productoTraslado}
               onChange={setProductoTraslado}
