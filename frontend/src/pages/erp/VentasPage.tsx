@@ -19,6 +19,7 @@ import SectionCard from '../../components/ui/SectionCard'
 import EstadoChip from '../../components/ui/EstadoChip'
 import { useEmpresaActiva } from '../../features/auth/useEmpresaActiva'
 import { money } from '../../features/facturacion/calculos'
+import SelectorTercero from '../../features/erp/SelectorTercero'
 import TablaDatos from '../../features/erp/TablaDatos'
 import type { ColumnaDatos } from '../../features/erp/TablaDatos'
 import { useRecursoEmpresa } from '../../features/erp/useRecursoEmpresa'
@@ -48,7 +49,7 @@ export default function VentasPage() {
     const base = Number(subtotal)
     const iva = Number(impuestos)
     if (!numero.trim() || !clienteId.trim() || !clienteNombre.trim()) {
-      setError('Número, documento y cliente son obligatorios.')
+      setError('Número y cliente son obligatorios.')
       return
     }
     if (!Number.isFinite(base) || base <= 0 || !Number.isFinite(iva) || iva < 0) {
@@ -216,15 +217,16 @@ export default function VentasPage() {
             <TextField fullWidth label="Número" value={numero} onChange={(e) => setNumero(e.target.value)} />
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
-            <TextField
-              fullWidth
-              label="Documento cliente"
+            <SelectorTercero
+              empresaId={empresaId}
               value={clienteId}
-              onChange={(e) => setClienteId(e.target.value)}
+              onChange={(id, nombre) => {
+                setClienteId(id)
+                setClienteNombre(nombre)
+              }}
+              label="Cliente"
+              required
             />
-          </Grid>
-          <Grid size={{ xs: 12, md: 6 }}>
-            <TextField fullWidth label="Cliente" value={clienteNombre} onChange={(e) => setClienteNombre(e.target.value)} />
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
             <TextField fullWidth label="Fecha" type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
