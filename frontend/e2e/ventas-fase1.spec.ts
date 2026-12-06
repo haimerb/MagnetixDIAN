@@ -59,6 +59,11 @@ async function preparar(page: Page) {
         empresaRazonSocial: 'MagnetixDIAN SAS',
       })
     }
+    if (ruta === '/empresas/1/contabilidad/terceros' && metodo === 'GET') {
+      return responder(route, [
+        { id: 1, codigo: '800123456', nombre: 'Cliente ERP', nit: '800123456', activo: true },
+      ])
+    }
     if (ruta === '/empresas/1/erp/ventas/ordenes' && metodo === 'POST') {
       const cuerpo = route.request().postDataJSON() as Record<string, unknown>
       return responder(route, {
@@ -134,8 +139,8 @@ test('venta ERP genera pedido, factura DIAN y deja trazabilidad', async ({ page 
 
   await expect(page.getByRole('heading', { name: 'Ventas' })).toBeVisible()
   await page.getByLabel('Número').fill('PED-2026-001')
-  await page.getByLabel('Documento cliente').fill('800123456')
-  await page.getByLabel('Cliente', { exact: true }).fill('Cliente ERP')
+  await page.getByRole('combobox', { name: 'Cliente' }).fill('Cliente ERP')
+  await page.getByRole('option', { name: /Cliente ERP/ }).click()
   await page.getByRole('button', { name: 'Crear pedido' }).click()
 
   await expect(page.getByText('PED-2026-001', { exact: true })).toBeVisible()
