@@ -68,7 +68,7 @@ describe('InventarioPage', () => {
 
     await usuario.clear(await screen.findByLabelText('Bodega destino'))
     await usuario.type(screen.getByLabelText('Bodega destino'), 'Sucursal')
-    await usuario.type(screen.getByLabelText('Producto a trasladar'), 'P-1')
+    await usuario.type(screen.getByLabelText('Producto del traslado'), 'P-1')
     await usuario.clear(screen.getByLabelText('Cantidad a trasladar'))
     await usuario.type(screen.getByLabelText('Cantidad a trasladar'), '3')
     await usuario.click(screen.getByRole('button', { name: 'Registrar traslado' }))
@@ -93,7 +93,7 @@ describe('InventarioPage', () => {
 
     await usuario.clear(await screen.findByLabelText('Bodega destino'))
     await usuario.type(screen.getByLabelText('Bodega destino'), 'Principal')
-    await usuario.type(screen.getByLabelText('Producto a trasladar'), 'P-1')
+    await usuario.type(screen.getByLabelText('Producto del traslado'), 'P-1')
     await usuario.click(screen.getByRole('button', { name: 'Registrar traslado' }))
 
     expect(await screen.findByText('Las bodegas deben ser diferentes.')).toBeInTheDocument()
