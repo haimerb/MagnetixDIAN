@@ -158,6 +158,15 @@ async function responderDominios(page: Page) {
       }),
     )
 
+  await page.route('**/api/empresas/1/contabilidad/terceros', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        { id: 1, codigo: '900123456', nombre: 'Proveedor Fase 2', nit: '900123456', activo: true },
+      ]),
+    }),
+  )
   await responder('compras/ordenes', COMPRAS, COMPRAS[0])
   await responder('compras/recepciones', RECEPCIONES, RECEPCIONES[0])
   await responder('inventario/movimientos', INVENTARIO, INVENTARIO[0])
@@ -266,7 +275,8 @@ test.describe('ERP · dominios', () => {
   test('Fase 2 · Compras crea una orden de compra', async ({ page }) => {
     await page.goto('/app/erp/compras')
     await page.getByLabel('Número', { exact: true }).fill('OC-2026-002')
-    await page.getByLabel('Proveedor', { exact: true }).fill('Proveedor Fase 2')
+    await page.getByRole('combobox', { name: 'Proveedor' }).fill('Proveedor Fase 2')
+    await page.getByRole('option', { name: /Proveedor Fase 2/ }).click()
     await page.getByRole('button', { name: 'Crear orden' }).click()
 
     await expect(page.getByText('Orden de compra OC-2026-001 creada.')).toBeVisible()
@@ -274,7 +284,8 @@ test.describe('ERP · dominios', () => {
 
   test('Fase 2 · Inventario registra una entrada', async ({ page }) => {
     await page.goto('/app/erp/inventario')
-    await page.getByLabel('Producto', { exact: true }).fill('PROD-2')
+    await page.getByRole('combobox', { name: 'Producto' }).fill('PROD-2')
+    await page.getByRole('combobox', { name: 'Producto' }).press('Enter')
     await page.getByRole('button', { name: 'Registrar movimiento' }).click()
 
     await expect(page.getByText('Movimiento ENTRADA registrado. Saldo: 30.')).toBeVisible()
