@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
@@ -16,8 +16,10 @@ import PageHeader from '../../components/ui/PageHeader'
 import SectionCard from '../../components/ui/SectionCard'
 import { useEmpresaActiva } from '../../features/auth/useEmpresaActiva'
 import { money } from '../../features/facturacion/calculos'
+import SelectorProducto from '../../features/erp/SelectorProducto'
 import TablaDatos from '../../features/erp/TablaDatos'
 import type { ColumnaDatos } from '../../features/erp/TablaDatos'
+import { normalizarProductos, numeroNoNegativo, numeroPositivo } from '../../features/erp/maestros'
 import { useRecursoEmpresa } from '../../features/erp/useRecursoEmpresa'
 
 const hoy = () => new Date().toISOString().slice(0, 10)
@@ -60,19 +62,28 @@ export default function InventarioPage() {
   const [resultado, setResultado] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
+  const productos = useMemo(
+    () =>
+      normalizarProductos([
+        ...existencias.datos.map((existencia) => ({ id: existencia.productoId })),
+        ...movimientos.datos.map((movimiento) => ({ id: movimiento.productoId, descripcion: movimiento.descripcion })),
+      ]),
+    [existencias.datos, movimientos.datos],
+  )
+
   const registrar = async () => {
     if (empresaId == null) return
-    const cantidadValor = Number(cantidad)
-    const costoValor = costoUnitario.trim() ? Number(costoUnitario) : null
+    const cantidadValor = numeroPositivo(cantidad)
+    const costoValor = costoUnitario.trim() ? numeroNoNegativo(costoUnitario) : null
     if (!bodega.trim() || !productoId.trim()) {
       setError('Bodega y producto son obligatorios.')
       return
     }
-    if (!Number.isFinite(cantidadValor) || cantidadValor <= 0) {
+    if (cantidadValor == null) {
       setError('La cantidad debe ser mayor que cero.')
       return
     }
-    if (tipo === 'ENTRADA' && (costoValor == null || !Number.isFinite(costoValor) || costoValor < 0)) {
+    if (tipo === 'ENTRADA' && costoValor == null) {
       setError('La entrada requiere un costo unitario válido.')
       return
     }
@@ -130,7 +141,7 @@ export default function InventarioPage() {
             <TextField fullWidth label="Bodega" value={bodega} onChange={(e) => setBodega(e.target.value)} />
           </Grid>
           <Grid size={{ xs: 12, md: 4 }}>
-            <TextField fullWidth label="Producto" value={productoId} onChange={(e) => setProductoId(e.target.value)} />
+            <SelectorProducto opciones={productos} value={productoId} onChange={setProductoId} required />
           </Grid>
           <Grid size={{ xs: 12, md: 4 }}>
             <TextField fullWidth label="Descripción" value={descripcion} onChange={(e) => setDescripcion(e.target.value)} />
