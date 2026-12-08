@@ -11,6 +11,7 @@ import com.magnetixdian.interfaces.dto.ConciliacionLineaDto;
 import com.magnetixdian.interfaces.dto.EstadoFinancieroComparativoDto;
 import com.magnetixdian.interfaces.dto.EstadoFinancieroDto;
 import com.magnetixdian.interfaces.dto.EstadoFinancieroNiifDto;
+import com.magnetixdian.interfaces.dto.EstadoResultadosNiifDto;
 import com.magnetixdian.interfaces.dto.FlujoEfectivoDto;
 import com.magnetixdian.interfaces.dto.MovimientoContableDto;
 import com.magnetixdian.interfaces.dto.PaginaDto;
@@ -302,6 +303,27 @@ class ContabilidadControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.titulo").value("Estado de resultados"))
                 .andExpect(jsonPath("$.total").value(800.00));
+    }
+
+    @Test
+    void consultarEstadoDeResultadosNiif() throws Exception {
+        when(servicioReportes.estadoResultadosNiif(1L, LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 31)))
+                .thenReturn(new EstadoResultadosNiifDto("Estado de resultados NIIF",
+                        LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 31),
+                        new BigDecimal("1000.00"), new BigDecimal("1000.00"),
+                        new BigDecimal("400.00"), new BigDecimal("600.00"),
+                        new BigDecimal("100.00"), new BigDecimal("500.00"),
+                        new BigDecimal("50.00"), new BigDecimal("450.00"), List.of()));
+
+        mockMvc.perform(get("/api/empresas/1/contabilidad/reportes/estado-resultados-niif")
+                        .param("fechaDesde", "2026-03-01")
+                        .param("fechaHasta", "2026-03-31"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.utilidadBruta").value(600.00))
+                .andExpect(jsonPath("$.utilidadOperacional").value(500.00))
+                .andExpect(jsonPath("$.resultadoEjercicio").value(450.00));
+
+        verify(autorizacion).verificar(eq(1L), nullable(Authentication.class));
     }
 
     @Test

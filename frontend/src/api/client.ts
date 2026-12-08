@@ -1039,6 +1039,21 @@ export type EstadoFinancieroNiif = {
   grupos: GrupoEstado[]
 }
 
+export type EstadoResultadosNiif = {
+  titulo: string
+  fechaDesde: string | null
+  fechaHasta: string | null
+  totalIngresos: number
+  totalIngresosOperacionales: number
+  totalCostoVentas: number
+  utilidadBruta: number
+  totalGastosOperacionales: number
+  utilidadOperacional: number
+  totalGastosNoOperacionales: number
+  resultadoEjercicio: number
+  grupos: GrupoEstado[]
+}
+
 export type CuentaComparativa = {
   codigo: string
   nombre: string
@@ -1392,6 +1407,7 @@ export type ReporteContableExportable =
   | 'balance-general-niif'
   | 'balance-general-comparativo'
   | 'estado-resultados'
+  | 'estado-resultados-niif'
   | 'estado-resultados-comparativo'
   | 'flujo-efectivo'
 
@@ -1455,6 +1471,18 @@ export async function obtenerEstadoResultados(
   return data
 }
 
+export async function obtenerEstadoResultadosNiif(
+  empresaId: number,
+  fechaDesde: string,
+  fechaHasta: string,
+) {
+  const filtros: FiltrosReporteContable = { fechaDesde, fechaHasta }
+  const { data } = await api.get<EstadoResultadosNiif>(
+    `/empresas/${empresaId}/contabilidad/reportes/estado-resultados-niif?${paramsReporte(filtros)}`,
+  )
+  return data
+}
+
 export async function obtenerBalanceGeneralNiif(empresaId: number, fechaCorte: string) {
   const { data } = await api.get<EstadoFinancieroNiif>(
     `/empresas/${empresaId}/contabilidad/reportes/balance-general-niif?${paramsReporte({ fechaCorte })}`,
@@ -1498,6 +1526,42 @@ export async function obtenerFlujoEfectivo(empresaId: number, fechaDesde: string
   const { data } = await api.get<FlujoEfectivo>(
     `/empresas/${empresaId}/contabilidad/reportes/flujo-efectivo?${paramsReporte(filtros)}`,
   )
+  return data
+}
+
+export type ArApAgingLine = {
+  id: number
+  numero: string
+  terceroId: string | null
+  terceroNombre: string | null
+  fechaEmision: string
+  fechaVencimiento: string | null
+  total: number
+  pagos: number
+  saldoPendiente: number
+  bucket: string
+  facturaPagada: boolean
+  pagoId: number | null
+}
+
+export type ArApAgingBucket = {
+  d0a30: number
+  d31a60: number
+  d61a90: number
+  d90mas: number
+  sinVencimiento: number
+  total: number
+}
+
+export type ArApAging = {
+  ar: ArApAgingLine[]
+  ap: ArApAgingLine[]
+  totalesAr: ArApAgingBucket
+  totalesAp: ArApAgingBucket
+}
+
+export async function obtenerArApAging(empresaId: number) {
+  const { data } = await api.get<ArApAging>(`/empresas/${empresaId}/contabilidad/ar-ap-aging`)
   return data
 }
 
@@ -2075,6 +2139,21 @@ export type ExistenciaInventarioErp = {
   updatedAt: string
 }
 
+export type TrasladoInventarioErpRequest = {
+  bodegaOrigen: string
+  bodegaDestino: string
+  productoId: string
+  descripcion: string | null
+  cantidad: number
+  fecha: string
+  observaciones: string | null
+}
+
+export type TrasladoInventarioErp = {
+  salida: MovimientoInventarioErp
+  entrada: MovimientoInventarioErp
+}
+
 export type CuentaBancariaErpRequest = {
   banco: string
   numeroCuenta: string
@@ -2347,6 +2426,20 @@ export async function cerrarPeriodoContable(empresaId: number, periodoId: number
   return data
 }
 
+
+export async function reabrirPeriodo(empresaId: number, periodoId: number) {
+  const { data } = await api.post<MovimientoContable>(
+    `/empresas/${empresaId}/contabilidad/periodos/${periodoId}/reapertura`
+  )
+  return data
+}
+
+    export async function cerrarPeriodoAnioMes(empresaId: number, anio: number, mes: number) {
+  const { data } = await api.post<{ mensaje: string }>(
+    `/empresas/${empresaId}/contabilidad/periodos/cerrar-anio-mes?anio=${anio}&mes=${mes}`
+  )
+  return data
+}
 export type SolicitudLineaAsiento = {
   codigoCuenta: string
   descripcion?: string
@@ -2505,6 +2598,17 @@ export async function registrarMovimientoInventarioErp(
 
 export async function listarExistenciasErp(empresaId: number) {
   const { data } = await api.get<ExistenciaInventarioErp[]>(`/empresas/${empresaId}/erp/inventario/existencias`)
+  return data
+}
+
+export async function trasladarInventarioErp(
+  empresaId: number,
+  solicitud: TrasladoInventarioErpRequest,
+) {
+  const { data } = await api.post<TrasladoInventarioErp>(
+    `/empresas/${empresaId}/erp/inventario/traslados`,
+    solicitud,
+  )
   return data
 }
 

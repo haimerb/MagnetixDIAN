@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link as RouterLink, useLocation } from 'react-router-dom'
-import { hasRole, useAuth } from '../../features/auth/useAuth'
+import { usePermisos } from '../../features/auth/usePermisos'
 import Box from '@mui/material/Box'
 import Collapse from '@mui/material/Collapse'
 import List from '@mui/material/List'
@@ -18,7 +18,7 @@ type Props = {
 }
 
 export default function NavegacionLateral({ colapsado = false, onNavegar, onExpandir }: Props) {
-  const { sesion } = useAuth()
+  const { hasRole } = usePermisos()
   const location = useLocation()
   const [erpAbierto, setErpAbierto] = useState(() =>
     location.pathname.startsWith('/app/erp'),
@@ -26,7 +26,7 @@ export default function NavegacionLateral({ colapsado = false, onNavegar, onExpa
 
   const items = NAVEGACION.filter((elemento) => {
     if (!elemento.rol) return true
-    return hasRole(sesion, elemento.rol)
+    return hasRole(elemento.rol)
   })
 
   useEffect(() => {

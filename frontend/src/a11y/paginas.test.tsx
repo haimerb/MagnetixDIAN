@@ -7,8 +7,13 @@ import {
   listarAsientosContables,
   listarCuentasPuc,
   listarPeriodosContables,
+  listarCalendarioTributario,
   listarPlanes,
   listarTarifasImpuesto,
+  obtenerArApAging,
+  obtenerBalanceComprobacion,
+  obtenerEstadoResultados,
+  obtenerFlujoEfectivo,
 } from '../api/client'
 import { useAuth } from '../features/auth/useAuth'
 import { useEmpresaActiva } from '../features/auth/useEmpresaActiva'
@@ -24,6 +29,11 @@ vi.mock('../api/client', () => ({
   listarCuentasPuc: vi.fn(),
   listarPeriodosContables: vi.fn(),
   listarTarifasImpuesto: vi.fn(),
+  listarCalendarioTributario: vi.fn(),
+  obtenerArApAging: vi.fn(),
+  obtenerBalanceComprobacion: vi.fn(),
+  obtenerEstadoResultados: vi.fn(),
+  obtenerFlujoEfectivo: vi.fn(),
 }))
 
 vi.mock('../features/auth/useAuth', () => ({
@@ -71,6 +81,16 @@ describe('accesibilidad axe en páginas clave', () => {
     ])
     vi.mocked(listarCuentasPuc).mockResolvedValue([{ id: 1 }] as never)
     vi.mocked(listarTarifasImpuesto).mockResolvedValue([{ id: 1 }] as never)
+    vi.mocked(listarCalendarioTributario).mockResolvedValue([])
+    vi.mocked(obtenerArApAging).mockResolvedValue({
+      ar: [],
+      ap: [],
+      totalesAr: { d0a30: 0, d31a60: 0, d61a90: 0, d90mas: 0, sinVencimiento: 0, total: 0 },
+      totalesAp: { d0a30: 0, d31a60: 0, d61a90: 0, d90mas: 0, sinVencimiento: 0, total: 0 },
+    })
+    vi.mocked(obtenerBalanceComprobacion).mockResolvedValue(null as never)
+    vi.mocked(obtenerEstadoResultados).mockResolvedValue(null as never)
+    vi.mocked(obtenerFlujoEfectivo).mockResolvedValue(null as never)
   })
 
   it('LandingPage no presenta violaciones WCAG A/AA', async () => {

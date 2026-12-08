@@ -285,10 +285,10 @@ test.describe('Contabilidad', () => {
   })
 
   test('muestra onboarding y KPIs reales en el panel principal', async ({ page }) => {
-    await page.route('**/api/empresas/1/contabilidad/asientos*', (route) =>
+    await page.route('**/api/empresas/1/contabilidad/asientos', (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([ASIENTO]) }),
     )
-    await page.route('**/api/empresas/1/contabilidad/periodos*', (route) =>
+    await page.route('**/api/empresas/1/contabilidad/periodos', (route) =>
       route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -304,7 +304,7 @@ test.describe('Contabilidad', () => {
         ]),
       }),
     )
-    await page.route('**/api/empresas/1/contabilidad/puc*', (route) =>
+    await page.route('**/api/empresas/1/contabilidad/puc', (route) =>
       route.fulfill({
         status: 200,
         contentType: 'application/json',

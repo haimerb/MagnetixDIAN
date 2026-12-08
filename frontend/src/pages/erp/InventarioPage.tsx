@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
@@ -10,14 +10,17 @@ import {
   listarExistenciasErp,
   listarInventarioErp,
   registrarMovimientoInventarioErp,
+  trasladarInventarioErp,
 } from '../../api/erp/erp'
 import type { ExistenciaInventarioErp, MovimientoInventarioErp } from '../../api/erp/erp'
 import PageHeader from '../../components/ui/PageHeader'
 import SectionCard from '../../components/ui/SectionCard'
 import { useEmpresaActiva } from '../../features/auth/useEmpresaActiva'
 import { money } from '../../features/facturacion/calculos'
+import SelectorProducto from '../../features/erp/SelectorProducto'
 import TablaDatos from '../../features/erp/TablaDatos'
 import type { ColumnaDatos } from '../../features/erp/TablaDatos'
+import { normalizarProductos, numeroNoNegativo, numeroPositivo } from '../../features/erp/maestros'
 import { useRecursoEmpresa } from '../../features/erp/useRecursoEmpresa'
 
 const hoy = () => new Date().toISOString().slice(0, 10)
@@ -60,19 +63,35 @@ export default function InventarioPage() {
   const [resultado, setResultado] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
+  const [bodegaOrigen, setBodegaOrigen] = useState('Principal')
+  const [bodegaDestino, setBodegaDestino] = useState('Sucursal')
+  const [productoTraslado, setProductoTraslado] = useState('')
+  const [cantidadTraslado, setCantidadTraslado] = useState('1')
+  const [fechaTraslado, setFechaTraslado] = useState(hoy)
+  const [trasladando, setTrasladando] = useState(false)
+
+  const productos = useMemo(
+    () =>
+      normalizarProductos([
+        ...existencias.datos.map((existencia) => ({ id: existencia.productoId })),
+        ...movimientos.datos.map((movimiento) => ({ id: movimiento.productoId, descripcion: movimiento.descripcion })),
+      ]),
+    [existencias.datos, movimientos.datos],
+  )
+
   const registrar = async () => {
     if (empresaId == null) return
-    const cantidadValor = Number(cantidad)
-    const costoValor = costoUnitario.trim() ? Number(costoUnitario) : null
+    const cantidadValor = numeroPositivo(cantidad)
+    const costoValor = costoUnitario.trim() ? numeroNoNegativo(costoUnitario) : null
     if (!bodega.trim() || !productoId.trim()) {
       setError('Bodega y producto son obligatorios.')
       return
     }
-    if (!Number.isFinite(cantidadValor) || cantidadValor <= 0) {
+    if (cantidadValor == null) {
       setError('La cantidad debe ser mayor que cero.')
       return
     }
-    if (tipo === 'ENTRADA' && (costoValor == null || !Number.isFinite(costoValor) || costoValor < 0)) {
+    if (tipo === 'ENTRADA' && costoValor == null) {
       setError('La entrada requiere un costo unitario válido.')
       return
     }
@@ -99,6 +118,46 @@ export default function InventarioPage() {
       setError('No se pudo registrar el movimiento.')
     } finally {
       setRegistrando(false)
+    }
+  }
+
+  const trasladar = async () => {
+    if (empresaId == null) return
+    const cantidadValor = numeroPositivo(cantidadTraslado)
+    if (!bodegaOrigen.trim() || !bodegaDestino.trim() || !productoTraslado.trim()) {
+      setError('Bodega origen, bodega destino y producto son obligatorios.')
+      return
+    }
+    if (bodegaOrigen.trim().toLowerCase() === bodegaDestino.trim().toLowerCase()) {
+      setError('Las bodegas deben ser diferentes.')
+      return
+    }
+    if (cantidadValor == null) {
+      setError('La cantidad a trasladar debe ser mayor que cero.')
+      return
+    }
+    setTrasladando(true)
+    setError(null)
+    setResultado(null)
+    try {
+      const traslado = await trasladarInventarioErp(empresaId, {
+        bodegaOrigen: bodegaOrigen.trim(),
+        bodegaDestino: bodegaDestino.trim(),
+        productoId: productoTraslado.trim(),
+        descripcion: null,
+        cantidad: cantidadValor,
+        fecha: fechaTraslado,
+        observaciones: null,
+      })
+      setResultado(
+        `Traslado registrado. Saldo en ${traslado.entrada.bodega}: ${traslado.entrada.existenciaNueva}.`,
+      )
+      movimientos.recargar()
+      existencias.recargar()
+    } catch {
+      setError('No se pudo registrar el traslado. Verifique las existencias de la bodega origen.')
+    } finally {
+      setTrasladando(false)
     }
   }
 
@@ -130,7 +189,7 @@ export default function InventarioPage() {
             <TextField fullWidth label="Bodega" value={bodega} onChange={(e) => setBodega(e.target.value)} />
           </Grid>
           <Grid size={{ xs: 12, md: 4 }}>
-            <TextField fullWidth label="Producto" value={productoId} onChange={(e) => setProductoId(e.target.value)} />
+            <SelectorProducto opciones={productos} value={productoId} onChange={setProductoId} required />
           </Grid>
           <Grid size={{ xs: 12, md: 4 }}>
             <TextField fullWidth label="Descripción" value={descripcion} onChange={(e) => setDescripcion(e.target.value)} />
@@ -160,6 +219,60 @@ export default function InventarioPage() {
           <Grid size={{ xs: 12 }}>
             <Button variant="contained" loading={registrando} disabled={empresaId == null} onClick={() => void registrar()}>
               Registrar movimiento
+            </Button>
+          </Grid>
+        </Grid>
+      </SectionCard>
+
+      <SectionCard title="Traslado entre bodegas">
+        <Grid container spacing={2}>
+          <Grid size={{ xs: 12, md: 3 }}>
+            <TextField
+              fullWidth
+              label="Bodega origen"
+              value={bodegaOrigen}
+              onChange={(e) => setBodegaOrigen(e.target.value)}
+            />
+          </Grid>
+          <Grid size={{ xs: 12, md: 3 }}>
+            <TextField
+              fullWidth
+              label="Bodega destino"
+              value={bodegaDestino}
+              onChange={(e) => setBodegaDestino(e.target.value)}
+            />
+          </Grid>
+          <Grid size={{ xs: 12, md: 2 }}>
+            <SelectorProducto
+              label="Producto del traslado"
+              opciones={productos}
+              value={productoTraslado}
+              onChange={setProductoTraslado}
+              required
+            />
+          </Grid>
+          <Grid size={{ xs: 12, md: 2 }}>
+            <TextField
+              fullWidth
+              type="number"
+              label="Cantidad a trasladar"
+              value={cantidadTraslado}
+              onChange={(e) => setCantidadTraslado(e.target.value)}
+            />
+          </Grid>
+          <Grid size={{ xs: 12, md: 2 }}>
+            <TextField
+              fullWidth
+              type="date"
+              label="Fecha del traslado"
+              value={fechaTraslado}
+              slotProps={{ inputLabel: { shrink: true } }}
+              onChange={(e) => setFechaTraslado(e.target.value)}
+            />
+          </Grid>
+          <Grid size={{ xs: 12 }}>
+            <Button variant="outlined" loading={trasladando} disabled={empresaId == null} onClick={() => void trasladar()}>
+              Registrar traslado
             </Button>
           </Grid>
         </Grid>

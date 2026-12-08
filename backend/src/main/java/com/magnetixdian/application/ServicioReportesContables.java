@@ -11,6 +11,7 @@ import com.magnetixdian.interfaces.dto.CuentaComparativaDto;
 import com.magnetixdian.interfaces.dto.EstadoFinancieroComparativoDto;
 import com.magnetixdian.interfaces.dto.EstadoFinancieroDto;
 import com.magnetixdian.interfaces.dto.EstadoFinancieroNiifDto;
+import com.magnetixdian.interfaces.dto.EstadoResultadosNiifDto;
 import com.magnetixdian.interfaces.dto.FlujoEfectivoDto;
 import com.magnetixdian.interfaces.dto.GrupoEstadoComparativoDto;
 import com.magnetixdian.interfaces.dto.GrupoEstadoDto;
@@ -261,6 +262,30 @@ public class ServicioReportesContables {
                 List.of(ingresos, gastos), ingresos.total().subtract(gastos.total()));
     }
 
+    public EstadoResultadosNiifDto estadoResultadosNiif(Long empresaId, LocalDate fechaDesde, LocalDate fechaHasta) {
+        Map<String, CuentaContableJpa> cuentas = servicioPlanCuentas.asegurar(empresaId);
+        Map<String, BigDecimal> saldos = saldosPorCuenta(empresaId, fechaDesde, fechaHasta);
+        GrupoEstadoDto ingresos = grupo("Ingresos", "INGRESO", cuentas, saldos);
+        GrupoEstadoDto gastos = grupo("Gastos", "EGRESO", cuentas, saldos);
+        GrupoEstadoDto ingresosOperacionales = grupoFiltrado("Ingresos operacionales", cuentas, saldos,
+                cuenta -> "INGRESO".equals(cuenta.getTipo()) && clase(cuenta.getCodigo()).equals("4"));
+        GrupoEstadoDto costoVentas = grupoFiltrado("Costo de ventas", cuentas, saldos,
+                cuenta -> "EGRESO".equals(cuenta.getTipo()) && clase(cuenta.getCodigo()).equals("5"));
+        GrupoEstadoDto gastosOperacionales = grupoFiltrado("Gastos operacionales", cuentas, saldos,
+                cuenta -> "EGRESO".equals(cuenta.getTipo()) && clase(cuenta.getCodigo()).equals("6"));
+        GrupoEstadoDto gastosNoOperacionales = grupoFiltrado("Gastos no operacionales", cuentas, saldos,
+                cuenta -> "EGRESO".equals(cuenta.getTipo())
+                        && !Set.of("5", "6").contains(clase(cuenta.getCodigo())));
+        BigDecimal utilidadBruta = ingresosOperacionales.total().subtract(costoVentas.total());
+        BigDecimal utilidadOperacional = utilidadBruta.subtract(gastosOperacionales.total());
+        BigDecimal resultadoEjercicio = ingresos.total().subtract(gastos.total());
+        return new EstadoResultadosNiifDto("Estado de resultados NIIF", fechaDesde, fechaHasta,
+                ingresos.total(), ingresosOperacionales.total(), costoVentas.total(), utilidadBruta,
+                gastosOperacionales.total(), utilidadOperacional, gastosNoOperacionales.total(),
+                resultadoEjercicio,
+                List.of(ingresosOperacionales, costoVentas, gastosOperacionales, gastosNoOperacionales));
+    }
+
     public FlujoEfectivoDto flujoEfectivo(Long empresaId, LocalDate fechaDesde, LocalDate fechaHasta) {
         List<MovimientoContableDto> movimientos = new ArrayList<>();
         BigDecimal entradas = CERO;
@@ -315,6 +340,54 @@ public class ServicioReportesContables {
             }
         }
         return saldos;
+    }
+
+    @Transactional(readOnly = true)
+    public PaginaDto<MovimientoContableDto> reportePorTerceroConAsiento(Long empresaId, LocalDate fechaDesde,
+                                                                          LocalDate fechaHasta, int pagina, int tamano) {
+        if (jdbc == null) {
+            throw new IllegalStateException("El reporte SQL requiere acceso a base de datos");
+        }
+        List<MovimientoContableDto> lista = jdbc.query("""
+                SELECT a.id AS asiento_id,
+                       cc.codigo AS codigo_cuenta,
+                       cc.nombre AS nombre_cuenta,
+                       l.descripcion,
+                       a.fecha,
+                       a.numero AS numero_asiento,
+                       COALESCE(tc.numero_documento, 'SIN_TERCERO') AS tercero_codigo,
+                       tc.nombre AS tercero_nombre,
+                       l.debito,
+                       l.credito,
+                       l.centro_costo_id,
+                       l.base_imponible,
+                       l.impuesto_codigo,
+                       CASE WHEN cc.naturaleza = 'ACREEDORA'
+                              THEN COALESCE(l.credito, 0) - COALESCE(l.debito, 0)
+                              ELSE COALESCE(l.debito, 0) - COALESCE(l.credito, 0) END AS saldo
+                FROM asiento_contable_linea l
+                JOIN asiento_contable a ON a.id = l.asiento_contable_id
+                LEFT JOIN tercero tc ON tc.id = a.tercero_id
+                WHERE a.empresa_id = ? AND a.estado IN ('CONTABILIZADO', 'APROBADO', 'CERRADO')
+                  AND (CAST(? AS DATE) IS NULL OR a.fecha >= CAST(? AS DATE))
+                  AND (CAST(? AS DATE) IS NULL OR a.fecha <= CAST(? AS DATE))
+                ORDER BY a.fecha DESC, a.numero DESC
+                """, (rs, row) -> new MovimientoContableDto(
+                rs.getString("codigo_cuenta"),
+                rs.getString("nombre_cuenta"),
+                rs.getDate("fecha").toLocalDate(),
+                rs.getString("numero_asiento"),
+                rs.getString("descripcion"),
+                rs.getBigDecimal("debito"),
+                rs.getBigDecimal("credito"),
+                rs.getBigDecimal("saldo"),
+                rs.getLong("centro_costo_id"),
+                rs.getLong("tercero_codigo"),
+                rs.getLong("asiento_id"),
+                rs.getString("tercero_nombre"))
+                , empresaId, fechaDesde, fechaDesde, fechaHasta)
+                .stream().collect(Collectors.toList());
+        return paginar(lista, pagina, tamano);
     }
 
     private GrupoEstadoDto grupo(String nombre, String tipo, Map<String, CuentaContableJpa> cuentas,
@@ -429,6 +502,13 @@ public class ServicioReportesContables {
         return codigo.length() >= 2 ? codigo.substring(0, 2) : codigo;
     }
 
+    private static String clase(String codigo) {
+        if (codigo == null || codigo.isEmpty()) {
+            return "";
+        }
+        return codigo.substring(0, 1);
+    }
+
     private List<AsientoContableJpa> asientosOrdenados(Long empresaId, LocalDate fechaDesde, LocalDate fechaHasta) {
         return asientoRepository.findByEmpresaIdOrderByFechaDescIdDesc(empresaId).stream()
                 .filter(asiento -> enRango(asiento.getFecha(), fechaDesde, fechaHasta))
@@ -490,6 +570,47 @@ public class ServicioReportesContables {
             return CERO;
         }
         return valor.setScale(2, RoundingMode.HALF_UP);
+    }
+
+
+@Transactional(readOnly = true)
+    public List<MovimientoContableDto> reporteLineasDetalladas(Long empresaId, LocalDate fechaDesde,
+                                                               LocalDate fechaHasta) {
+        if (jdbc == null) {
+            throw new IllegalStateException("El reporte SQL requiere acceso a base de datos");
+        }
+        return jdbc.query("""
+                SELECT l.id,
+                       cc.codigo AS codigo_cuenta,
+                       cc.nombre AS nombre_cuenta,
+                       l.descripcion,
+                       l.centro_costo_id,
+                       l.tercero_id,
+                       l.base_imponible,
+                       l.impuesto_codigo,
+                       l.debito,
+                       l.credito,
+                       a.numero AS numero_asiento,
+                       a.fecha AS fecha_asiento
+                FROM asiento_contable_linea l
+                JOIN asiento_contable a ON a.id = l.asiento_contable_id
+                JOIN cuenta_contable cc ON cc.id = l.cuenta_contable_id
+                WHERE a.empresa_id = ? AND a.estado IN ('CONTABILIZADO', 'APROBADO', 'CERRADO')
+                  AND (CAST(? AS DATE) IS NULL OR a.fecha >= CAST(? AS DATE))
+                  AND (CAST(? AS DATE) IS NULL OR a.fecha <= CAST(? AS DATE))
+                ORDER BY a.fecha DESC, a.numero DESC
+                """, (rs, row) -> new MovimientoContableDto(
+                rs.getString("codigo_cuenta"),
+                rs.getString("nombre_cuenta"),
+                null,
+                null,
+                rs.getString("descripcion"),
+                rs.getBigDecimal("debito"),
+                rs.getBigDecimal("credito"),
+                null,
+                rs.getLong("centro_costo_id"),
+                rs.getLong("tercero_id"))
+                , empresaId, fechaDesde, fechaDesde, fechaHasta);
     }
 
     private static <T> PaginaDto<T> paginar(List<T> contenido, int pagina, int tamano) {

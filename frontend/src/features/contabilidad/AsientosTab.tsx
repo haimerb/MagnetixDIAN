@@ -16,6 +16,7 @@ import {
   conciliarContabilidad,
   crearAsientoContable,
   listarAsientosContables,
+  listarCuentasPuc,
   reversarAsientoContable,
   type AsientoContable,
   type FiltrosConciliacion,
@@ -24,6 +25,8 @@ import {
 } from '../../api/client'
 import EstadoChip from '../../components/ui/EstadoChip'
 import SectionCard from '../../components/ui/SectionCard'
+import SelectorCuenta from '../erp/SelectorCuenta'
+import { useRecursoEmpresa } from '../erp/useRecursoEmpresa'
 import { money } from '../facturacion/calculos'
 import ConciliacionTab from './ConciliacionTab'
 import TablaDatos, { type ColumnaTabla, type FilaTabla } from './TablaDatos'
@@ -63,6 +66,7 @@ export default function AsientosTab({ empresaId, cargandoEmpresa }: AsientosTabP
   const [tipoEvento, setTipoEvento] = useState('MANUAL')
   const [guardarBorrador, setGuardarBorrador] = useState(false)
   const [lineas, setLineas] = useState<SolicitudLineaAsiento[]>([lineaVacia(), lineaVacia()])
+  const cuentasPuc = useRecursoEmpresa(empresaId, listarCuentasPuc)
 
   const asientoSeleccionado = useMemo(
     () => asientos.find((asiento) => asiento.id === seleccionado) ?? null,
@@ -251,6 +255,8 @@ export default function AsientosTab({ empresaId, cargandoEmpresa }: AsientosTabP
           minWidth={1040}
           tituloVacio="Sin asientos contables"
           descripcionVacio="Todavía no hay asientos generados para esta empresa."
+          paginar
+          filasPorPagina={25}
           onSeleccionar={(id) => setSeleccionado(Number(String(id).split('-')[0]))}
           seleccionado={seleccionado}
         />
@@ -284,7 +290,13 @@ export default function AsientosTab({ empresaId, cargandoEmpresa }: AsientosTabP
           />
           {lineas.map((linea, i) => (
             <Stack key={i} direction={{ xs: 'column', md: 'row' }} spacing={1}>
-              <TextField label="Cuenta" value={linea.codigoCuenta} onChange={(e) => setLineas(lineas.map((l, idx) => idx === i ? { ...l, codigoCuenta: e.target.value } : l))} size="small" />
+              <SelectorCuenta
+                empresaId={empresaId}
+                opciones={cuentasPuc.datos}
+                value={linea.codigoCuenta}
+                onChange={(codigo) => setLineas(lineas.map((l, idx) => idx === i ? { ...l, codigoCuenta: codigo } : l))}
+                size="small"
+              />
               <TextField label="Descripción" value={linea.descripcion ?? ''} onChange={(e) => setLineas(lineas.map((l, idx) => idx === i ? { ...l, descripcion: e.target.value } : l))} size="small" fullWidth />
               <TextField label="Débito" type="number" value={linea.debito} onChange={(e) => setLineas(lineas.map((l, idx) => idx === i ? { ...l, debito: Number(e.target.value) } : l))} size="small" />
               <TextField label="Crédito" type="number" value={linea.credito} onChange={(e) => setLineas(lineas.map((l, idx) => idx === i ? { ...l, credito: Number(e.target.value) } : l))} size="small" />

@@ -34,6 +34,7 @@ import com.magnetixdian.interfaces.dto.SolicitudTerceroDto;
 import com.magnetixdian.interfaces.dto.TerceroContableDto;
 import com.magnetixdian.interfaces.dto.EstadoFinancieroNiifDto;
 import com.magnetixdian.interfaces.dto.EstadoFinancieroComparativoDto;
+import com.magnetixdian.interfaces.dto.EstadoResultadosNiifDto;
 import com.magnetixdian.security.AutorizacionEmpresa;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -154,9 +155,35 @@ public class ContabilidadController {
         return ResponseEntity.ok(servicioPeriodos.crear(empresaId, solicitud));
     }
 
+    @PostMapping("/periodos/cerrar-anio-mes")
+    public ResponseEntity<String> cerrarPeriodoAnioMes(
+            @PathVariable Long empresaId,
+            @RequestParam Integer anio,
+            @RequestParam Integer mes,
+            Authentication authentication) {
+        autorizacion.verificar(empresaId, authentication);
+        servicioPeriodos.cerrarPeriodo(empresaId, anio, mes);
+        return ResponseEntity.ok("Periodo cerrado exitosamente");
+    }
 
 
-    @GetMapping("/centros-costo")
+
+
+
+
+
+    @PostMapping("/periodos/{periodoId}/reapertura")
+    public ResponseEntity<MovimientoContableDto> reabrirPeriodo(
+            @PathVariable Long periodoId,
+            @RequestParam Long empresaId,
+            Authentication authentication) {
+        autorizacion.verificar(empresaId, authentication);
+        MovimientoContableDto asiento = servicioPeriodos.generarAsientoReapertura(empresaId, periodoId, periodoId);
+        return ResponseEntity.ok(asiento);
+    }
+
+
+        @GetMapping("/centros-costo")
     public ResponseEntity<List<CentroCostoDto>> centrosCosto(@PathVariable Long empresaId,
                                                              Authentication authentication) {
         autorizacion.verificar(empresaId, authentication);
@@ -309,6 +336,20 @@ public class ContabilidadController {
                 codigoCuenta, centroCostoId, terceroId, pagina, tamano));
     }
 
+    @GetMapping("/reportes/reporte-tercero-con-asiento")
+    public ResponseEntity<PaginaDto<MovimientoContableDto>> reporteTerceroConAsiento(
+            @PathVariable Long empresaId,
+            @RequestParam(value = "fechaDesde", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaDesde,
+            @RequestParam(value = "fechaHasta", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaHasta,
+            @RequestParam(value = "pagina", defaultValue = "0") int pagina,
+            @RequestParam(value = "tamano", defaultValue = "20") int tamano,
+            Authentication authentication) {
+        autorizacion.verificar(empresaId, authentication);
+        return ResponseEntity.ok(servicioReportes.reportePorTerceroConAsiento(empresaId, fechaDesde, fechaHasta, pagina, tamano));
+    }
+
     @GetMapping("/reportes/balance-comprobacion")
     public ResponseEntity<BalanceComprobacionDto> balanceComprobacion(
             @PathVariable Long empresaId,
@@ -338,6 +379,16 @@ public class ContabilidadController {
             Authentication authentication) {
         autorizacion.verificar(empresaId, authentication);
         return ResponseEntity.ok(servicioReportes.estadoResultados(empresaId, fechaDesde, fechaHasta));
+    }
+
+    @GetMapping("/reportes/estado-resultados-niif")
+    public ResponseEntity<EstadoResultadosNiifDto> estadoResultadosNiif(
+            @PathVariable Long empresaId,
+            @RequestParam("fechaDesde") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaDesde,
+            @RequestParam("fechaHasta") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaHasta,
+            Authentication authentication) {
+        autorizacion.verificar(empresaId, authentication);
+        return ResponseEntity.ok(servicioReportes.estadoResultadosNiif(empresaId, fechaDesde, fechaHasta));
     }
 
     @GetMapping("/reportes/flujo-efectivo")
