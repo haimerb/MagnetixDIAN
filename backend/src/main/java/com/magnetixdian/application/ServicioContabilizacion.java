@@ -114,7 +114,11 @@ public class ServicioContabilizacion {
                         linea.getCuentaContable().getNombre(),
                         linea.getDescripcion(),
                         linea.getDebito(),
-                        linea.getCredito()))
+                        linea.getCredito(),
+                        linea.getCentroCostoId(),
+                        linea.getTerceroId(),
+                        linea.getBaseImponible(),
+                        linea.getImpuestoCodigo()))
                 .toList();
         return new AsientoContableDto(
                 asiento.getId(),

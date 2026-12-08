@@ -133,6 +133,34 @@ export default function PeriodosTab({ empresaId, cargandoEmpresa }: PeriodosTabP
     }
   }, [empresaId, periodoSeleccionadoId, cargarPeriodos, notificar])
 
+  const handleReabrirPeriodo = useCallback(
+    async (id: number) => {
+      if (empresaId == null) return
+      setGuardando(true)
+      setError(null)
+      try {
+        const response = await fetch(
+          `/empresas/${empresaId}/contabilidad/periodos/${id}/reapertura`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            credentials: 'include',
+          }
+        )
+        if (!response.ok) throw new Error('Network response was not ok')
+        await cargarPeriodos()
+        notificar('Periodo reabierto.', 'success')
+        } catch (error: unknown) {
+        setError((error as Error).message ?? 'No se pudo reabrir el periodo contable.')
+      } finally {
+        setGuardando(false)
+      }
+    },
+    [empresaId, cargarPeriodos, notificar],
+  )
+
   const periodoSeleccionado = useMemo(
     () => periodos.find((periodo) => periodo.id === periodoSeleccionadoId) ?? null,
     [periodos, periodoSeleccionadoId],
@@ -226,6 +254,14 @@ export default function PeriodosTab({ empresaId, cargandoEmpresa }: PeriodosTabP
                 onClick={() => void cerrarPeriodo()}
               >
                 Cerrar periodo seleccionado
+              </Button>
+              <Button
+                variant="outlined"
+                loading={guardando}
+                disabled={empresaId == null || periodoSeleccionado == null || periodoSeleccionado.estado !== 'CERRADO'}
+                onClick={() => void handleReabrirPeriodo(periodoSeleccionadoId as number)}
+              >
+                Reabrir periodo seleccionado
               </Button>
             </Stack>
           </Grid>
