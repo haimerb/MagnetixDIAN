@@ -2426,6 +2426,20 @@ export async function cerrarPeriodoContable(empresaId: number, periodoId: number
   return data
 }
 
+
+export async function reabrirPeriodo(empresaId: number, periodoId: number) {
+  const { data } = await api.post<MovimientoContable>(
+    `/empresas/${empresaId}/contabilidad/periodos/${periodoId}/reapertura`
+  )
+  return data
+}
+
+    export async function cerrarPeriodoAnioMes(empresaId: number, anio: number, mes: number) {
+  const { data } = await api.post<{ mensaje: string }>(
+    `/empresas/${empresaId}/contabilidad/periodos/cerrar-anio-mes?anio=${anio}&mes=${mes}`
+  )
+  return data
+}
 export type SolicitudLineaAsiento = {
   codigoCuenta: string
   descripcion?: string
