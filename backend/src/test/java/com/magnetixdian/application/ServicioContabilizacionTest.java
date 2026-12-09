@@ -6,13 +6,18 @@ import com.magnetixdian.infrastructure.persistence.AsientoContableRepository;
 import com.magnetixdian.infrastructure.persistence.CuentaContableJpa;
 import com.magnetixdian.infrastructure.persistence.DocumentoRadianJpa;
 import com.magnetixdian.infrastructure.persistence.DocumentoRadianRepository;
+import com.magnetixdian.infrastructure.persistence.PeriodoContableJpa;
+import com.magnetixdian.infrastructure.persistence.PeriodoContableRepository;
 import com.magnetixdian.interfaces.dto.AsientoContableDto;
 import com.magnetixdian.interfaces.dto.AsientoContableLineaDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.quality.Strictness;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -29,6 +34,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 class ServicioContabilizacionTest {
 
     @Mock
@@ -37,12 +43,18 @@ class ServicioContabilizacionTest {
     private ServicioPlanCuentas servicioPlanCuentas;
     @Mock
     private AsientoContableRepository asientoRepository;
+    @Mock
+    private PeriodoContableRepository periodoRepository;
 
     private ServicioContabilizacion servicio;
 
     @BeforeEach
     void setUp() {
-        servicio = new ServicioContabilizacion(documentoRepository, servicioPlanCuentas, asientoRepository);
+        PeriodoContableJpa periodo = new PeriodoContableJpa();
+        periodo.setEstado("ABIERTO");
+        when(periodoRepository.findVigentePorFecha(1L, LocalDate.of(2026, 2, 20)))
+                .thenReturn(Optional.of(periodo));
+        servicio = new ServicioContabilizacion(documentoRepository, servicioPlanCuentas, asientoRepository, periodoRepository);
     }
 
     @Test
