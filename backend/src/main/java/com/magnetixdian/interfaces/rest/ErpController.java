@@ -153,6 +153,14 @@ public class ErpController {
         return ResponseEntity.ok(tesoreria.listarCobrosCliente(empresaId));
     }
 
+    @GetMapping("/tesoreria/proyeccion-caja")
+    public ResponseEntity<ProyeccionCajaDto> proyeccionCaja(@PathVariable Long empresaId,
+                                                            @RequestParam(defaultValue = "90") int diasHorizonte,
+                                                            Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(tesoreria.proyeccionCaja(empresaId, diasHorizonte));
+    }
+
     @PostMapping("/activos")
     public ResponseEntity<ActivoDto> darAltaActivo(@PathVariable Long empresaId, @RequestBody ActivoRequestDto request, Authentication auth) {
         autorizacion.verificar(empresaId, auth);
