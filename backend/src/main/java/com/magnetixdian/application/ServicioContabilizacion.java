@@ -9,6 +9,8 @@ import com.magnetixdian.infrastructure.persistence.CuentaContableJpa;
 import com.magnetixdian.infrastructure.persistence.DocumentoAsientoJpa;
 import com.magnetixdian.infrastructure.persistence.DocumentoRadianJpa;
 import com.magnetixdian.infrastructure.persistence.DocumentoRadianRepository;
+import com.magnetixdian.infrastructure.persistence.PeriodoContableJpa;
+import com.magnetixdian.infrastructure.persistence.PeriodoContableRepository;
 import com.magnetixdian.interfaces.dto.AsientoContableDto;
 import com.magnetixdian.interfaces.dto.AsientoContableLineaDto;
 import com.magnetixdian.interfaces.dto.DocumentoRadianDto;
@@ -26,13 +28,16 @@ public class ServicioContabilizacion {
     private final DocumentoRadianRepository documentoRepository;
     private final ServicioPlanCuentas servicioPlanCuentas;
     private final AsientoContableRepository asientoRepository;
+    private final PeriodoContableRepository periodoRepository;
 
     public ServicioContabilizacion(DocumentoRadianRepository documentoRepository,
                                    ServicioPlanCuentas servicioPlanCuentas,
-                                   AsientoContableRepository asientoRepository) {
+                                   AsientoContableRepository asientoRepository,
+                                   PeriodoContableRepository periodoRepository) {
         this.documentoRepository = documentoRepository;
         this.servicioPlanCuentas = servicioPlanCuentas;
         this.asientoRepository = asientoRepository;
+        this.periodoRepository = periodoRepository;
     }
 
     public AsientoContableDto contabilizar(Long empresaId, Long documentoId) {
@@ -48,6 +53,15 @@ public class ServicioContabilizacion {
         }
 
         DocumentoRadianDto dto = ServicioDocumentosRadian.mapear(documento);
+        
+        // Validar que el periodo contable esté abierto para la fecha del documento
+        PeriodoContableJpa periodo = periodoRepository.findVigentePorFecha(empresaId, dto.fecha())
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "No existe periodo contable para la fecha " + dto.fecha() + "."));
+        if (!"ABIERTO".equals(periodo.getEstado())) {
+            throw new IllegalArgumentException("El periodo contable está cerrado.");
+        }
+
         MotorAsientos.Resultado generado = MotorAsientos.desdeDocumentoRadian(dto);
         Map<String, CuentaContableJpa> cuentas = servicioPlanCuentas.asegurar(empresaId);
 
