@@ -101,7 +101,11 @@ CREATE TABLE erp_cotizacion_linea (
     impuesto_codigo VARCHAR(20),
     subtotal NUMERIC(18,2) NOT NULL DEFAULT 0,
     impuestos NUMERIC(18,2) NOT NULL DEFAULT 0,
-    total NUMERIC(18,2) NOT NULL DEFAULT 0
+    total NUMERIC(18,2) NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    created_by VARCHAR(120),
+    updated_by VARCHAR(120)
 );
 
 CREATE INDEX idx_erp_cotizacion_linea_cotizacion ON erp_cotizacion_linea(cotizacion_id);
