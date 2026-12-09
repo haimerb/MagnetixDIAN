@@ -20,7 +20,9 @@ CREATE TABLE erp_lead (
     fecha_primer_contacto DATE,
     fecha_ultimo_contacto TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    created_by VARCHAR(120),
+    updated_by VARCHAR(120)
 );
 
 CREATE INDEX idx_erp_lead_empresa ON erp_lead(empresa_id);
@@ -46,7 +48,9 @@ CREATE TABLE erp_oportunidad (
     motivo_perdida VARCHAR(500),
     observaciones VARCHAR(1000),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    created_by VARCHAR(120),
+    updated_by VARCHAR(120)
 );
 
 CREATE INDEX idx_erp_oportunidad_empresa ON erp_oportunidad(empresa_id);
@@ -73,7 +77,9 @@ CREATE TABLE erp_cotizacion (
     asignado_a VARCHAR(100),
     observaciones VARCHAR(1000),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    created_by VARCHAR(120),
+    updated_by VARCHAR(120)
 );
 
 CREATE INDEX idx_erp_cotizacion_empresa ON erp_cotizacion(empresa_id);
