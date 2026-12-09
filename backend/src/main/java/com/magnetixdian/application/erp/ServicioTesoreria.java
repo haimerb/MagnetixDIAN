@@ -285,8 +285,8 @@ public class ServicioTesoreria {
 
         return new ProyeccionCajaDto.PeriodoProyeccion(
                 "D+" + desde.getDayOfMonth() + " a D+" + hasta.getDayOfMonth(),
-                desde, hasta, entradas, salidas, netoPeriodo, 
-                lineas.isEmpty() ? BigDecimal.ZERO : lineas.get(lineas.size()-1).valor(), // placeholder
+                desde, hasta, entradas, salidas, netoPeriodo,
+                lineas.isEmpty() ? BigDecimal.ZERO : lineas.get(lineas.size() - 1).valor(),
                 lineas
         );
     }
