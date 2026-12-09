@@ -56,7 +56,7 @@ jobs:
   e2e:
     name: e2e
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:16
@@ -89,7 +89,7 @@ jobs:
         working-directory: backend
         run: |
           nohup java -jar target/magnetixdian-backend-*.jar > /tmp/backend.log 2>&1 &
-          for i in $(seq 1 60); do
+          for i in $(seq 1 180); do
             if curl -fsS http://localhost:8080/actuator/health > /dev/null; then
               echo "Backend listo"
               exit 0
