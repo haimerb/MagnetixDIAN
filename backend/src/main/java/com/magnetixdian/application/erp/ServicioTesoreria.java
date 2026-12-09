@@ -5,6 +5,8 @@ import com.magnetixdian.domain.erp.evento.CobroClienteEvent;
 import com.magnetixdian.domain.erp.evento.PagoProveedorEvent;
 import com.magnetixdian.domain.erp.modelo.EstadoErp;
 import com.magnetixdian.domain.erp.modelo.TipoMovimientoTesoreria;
+import com.magnetixdian.application.ServicioArApAging;
+import com.magnetixdian.application.ServicioPagosArAp;
 import com.magnetixdian.infrastructure.integracion.erp.persistence.*;
 import com.magnetixdian.interfaces.dto.erp.*;
 import org.springframework.stereotype.Service;
@@ -13,7 +15,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional
@@ -25,16 +29,21 @@ public class ServicioTesoreria {
     private final ErpCobroClienteRepository cobros;
     private final PublicadorEventosErp publicador;
     private final ValidadorPeriodoAbierto validadorPeriodo;
+    private final ServicioArApAging servicioArApAging;
+    private final ServicioPagosArAp servicioPagosArAp;
 
     public ServicioTesoreria(ErpCuentaBancariaRepository cuentas, ErpMovimientoTesoreriaRepository movimientos,
                              ErpPagoProveedorRepository pagos, ErpCobroClienteRepository cobros,
-                             PublicadorEventosErp publicador, ValidadorPeriodoAbierto validadorPeriodo) {
+                             PublicadorEventosErp publicador, ValidadorPeriodoAbierto validadorPeriodo,
+                             ServicioArApAging servicioArApAging, ServicioPagosArAp servicioPagosArAp) {
         this.cuentas = cuentas;
         this.movimientos = movimientos;
         this.pagos = pagos;
         this.cobros = cobros;
         this.publicador = publicador;
         this.validadorPeriodo = validadorPeriodo;
+        this.servicioArApAging = servicioArApAging;
+        this.servicioPagosArAp = servicioPagosArAp;
     }
 
     public CuentaBancariaDto crearCuenta(Long empresaId, CuentaBancariaRequestDto r) {
@@ -158,4 +167,127 @@ public class ServicioTesoreria {
     private MovimientoTesoreriaDto toDto(ErpMovimientoTesoreriaJpa e) { return new MovimientoTesoreriaDto(e.getId(), e.getEmpresaId(), e.getCuentaBancariaId(), e.getTipo(), e.getFecha(), e.getValor(), e.getSaldoAnterior(), e.getSaldoNuevo(), e.getReferenciaTipo(), e.getReferenciaId(), e.getEstado(), e.getDescripcion(), e.getCreatedAt()); }
     private PagoProveedorDto toDto(ErpPagoProveedorJpa e) { return new PagoProveedorDto(e.getId(), e.getEmpresaId(), e.getCompraId(), e.getCuentaBancariaId(), e.getProveedorId(), e.getProveedorNombre(), e.getFecha(), e.getValor(), e.getMedioPago(), e.getReferencia(), e.getEstado(), e.getObservaciones(), e.getCreatedAt()); }
     private CobroClienteDto toDto(ErpCobroClienteJpa e) { return new CobroClienteDto(e.getId(), e.getEmpresaId(), e.getPedidoId(), e.getCuentaBancariaId(), e.getClienteId(), e.getClienteNombre(), e.getFecha(), e.getValor(), e.getMedioPago(), e.getReferencia(), e.getEstado(), e.getObservaciones(), e.getCreatedAt()); }
+
+    @Transactional(readOnly = true)
+    public ProyeccionCajaDto proyeccionCaja(Long empresaId, int diasHorizonte) {
+        LocalDate fechaBase = LocalDate.now();
+        LocalDate fechaHasta = fechaBase.plusDays(diasHorizonte);
+
+        // Saldo actual consolidado de todas las cuentas bancarias activas
+        BigDecimal saldoActual = cuentas.findByEmpresaIdOrderByBancoAscNumeroCuentaAsc(empresaId).stream()
+                .filter(e -> e.isActiva())
+                .map(ErpCuentaBancariaJpa::getSaldo)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        List<ProyeccionCajaDto.PeriodoProyeccion> periodos = new ArrayList<>();
+        int[] hitos = {30, 60, 90};
+        int inicio = 0;
+
+        for (int hito : hitos) {
+            if (hito > diasHorizonte) break;
+            LocalDate desde = fechaBase.plusDays(inicio);
+            LocalDate hasta = fechaBase.plusDays(hito);
+            if (hasta.isAfter(fechaHasta)) hasta = fechaHasta;
+
+            ProyeccionCajaDto.PeriodoProyeccion periodo = calcularPeriodo(empresaId, desde, hasta, saldoActual);
+            periodos.add(periodo);
+            saldoActual = periodo.saldoProyectado();
+            inicio = hito;
+        }
+
+        return new ProyeccionCajaDto(fechaBase, fechaBase.plusDays(diasHorizonte),
+                cuentas.findByEmpresaIdOrderByBancoAscNumeroCuentaAsc(empresaId).stream()
+                        .filter(e -> e.isActiva())
+                        .map(ErpCuentaBancariaJpa::getSaldo)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add),
+                periodos);
+    }
+
+    private ProyeccionCajaDto.PeriodoProyeccion calcularPeriodo(Long empresaId, LocalDate desde, LocalDate hasta, BigDecimal saldoInicial) {
+        BigDecimal entradas = BigDecimal.ZERO;
+        BigDecimal salidas = BigDecimal.ZERO;
+        List<ProyeccionCajaDto.LineaProyeccion> lineas = new ArrayList<>();
+
+        // 1. Cuentas por cobrar (AR) - facturas de clientes con vencimiento en el periodo
+        var aging = servicioArApAging.arApAging(empresaId);
+        for (var linea : aging.ar()) {
+            if (linea.fechaVencimiento() != null && !linea.fechaVencimiento().isBefore(desde) && !linea.fechaVencimiento().isAfter(hasta)) {
+                BigDecimal valor = linea.saldoPendiente();
+                entradas = entradas.add(valor);
+                lineas.add(new ProyeccionCajaDto.LineaProyeccion(
+                        "COBRO_ESPERADO",
+                        "Cobro factura " + linea.numero(),
+                        linea.terceroNombre(),
+                        linea.fechaVencimiento(),
+                        valor,
+                        "PENDIENTE"
+                ));
+            }
+        }
+
+        // 2. Cobros ERP registrados con fecha en el periodo
+        List<ErpCobroClienteJpa> cobrosPeriodo = cobros.findByEmpresaIdAndFechaBetween(empresaId, desde, hasta);
+        for (ErpCobroClienteJpa cobro : cobrosPeriodo) {
+            if ("REGISTRADO".equals(cobro.getEstado()) || "CONCILIADO".equals(cobro.getEstado())) {
+                BigDecimal valor = cobro.getValor();
+                entradas = entradas.add(valor);
+                lineas.add(new ProyeccionCajaDto.LineaProyeccion(
+                        "COBRO_REGISTRADO",
+                        "Cobro cliente " + cobro.getClienteNombre(),
+                        cobro.getReferencia(),
+                        cobro.getFecha(),
+                        valor,
+                        cobro.getEstado()
+                ));
+            }
+        }
+
+        // 3. Cuentas por pagar (AP) - facturas proveedor con vencimiento en el periodo
+        for (var linea : aging.ap()) {
+            if (linea.fechaVencimiento() != null && !linea.fechaVencimiento().isBefore(desde) && !linea.fechaVencimiento().isAfter(hasta)) {
+                BigDecimal valor = linea.saldoPendiente();
+                salidas = salidas.add(valor);
+                lineas.add(new ProyeccionCajaDto.LineaProyeccion(
+                        "PAGO_ESPERADO",
+                        "Pago factura " + linea.numero(),
+                        linea.terceroNombre(),
+                        linea.fechaVencimiento(),
+                        valor,
+                        "PENDIENTE"
+                ));
+            }
+        }
+
+        // 4. Pagos ERP registrados con fecha en el periodo
+        List<ErpPagoProveedorJpa> pagosPeriodo = pagos.findByEmpresaIdAndFechaBetween(empresaId, desde, hasta);
+        for (ErpPagoProveedorJpa pago : pagosPeriodo) {
+            if ("REGISTRADO".equals(pago.getEstado()) || "CONCILIADO".equals(pago.getEstado())) {
+                BigDecimal valor = pago.getValor();
+                salidas = salidas.add(valor);
+                lineas.add(new ProyeccionCajaDto.LineaProyeccion(
+                        "PAGO_REGISTRADO",
+                        "Pago proveedor " + pago.getProveedorNombre(),
+                        pago.getReferencia(),
+                        pago.getFecha(),
+                        valor,
+                        pago.getEstado()
+                ));
+            }
+        }
+
+        // 5. Movimientos de tesorería recurrentes (aprox. nómina, alquileres, etc.)
+        // TODO: agregar lógica para movimientos recurrentes
+
+        BigDecimal netoPeriodo = entradas.subtract(salidas);
+        BigDecimal saldoProyectado = lineas.isEmpty() ? BigDecimal.ZERO : lineas.stream()
+                .map(l -> l.valor())
+                .reduce(BigDecimal.ZERO, BigDecimal::add); // simplificado
+
+        return new ProyeccionCajaDto.PeriodoProyeccion(
+                "D+" + desde.getDayOfMonth() + " a D+" + hasta.getDayOfMonth(),
+                desde, hasta, entradas, salidas, netoPeriodo, 
+                lineas.isEmpty() ? BigDecimal.ZERO : lineas.get(lineas.size()-1).valor(), // placeholder
+                lineas
+        );
+    }
 }
