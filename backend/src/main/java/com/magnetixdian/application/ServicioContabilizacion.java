@@ -53,7 +53,7 @@ public class ServicioContabilizacion {
         }
 
         DocumentoRadianDto dto = ServicioDocumentosRadian.mapear(documento);
-        
+
         // Validar que el periodo contable esté abierto para la fecha del documento
         PeriodoContableJpa periodo = periodoRepository.findVigentePorFecha(empresaId, dto.fecha())
                 .orElseThrow(() -> new IllegalArgumentException(
