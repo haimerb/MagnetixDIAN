@@ -3,6 +3,7 @@ package com.magnetixdian.contabilidad;
 import com.magnetixdian.application.ServicioConciliacion;
 import com.magnetixdian.infrastructure.persistence.AsientoContableRepository;
 import com.magnetixdian.infrastructure.persistence.ConciliacionRepository;
+import com.magnetixdian.infrastructure.persistence.ConciliacionTesoreriaRepository;
 import com.magnetixdian.infrastructure.persistence.DocumentoRadianRepository;
 import com.magnetixdian.interfaces.dto.MovimientoTesoreriaDto;
 import com.magnetixdian.interfaces.dto.ResultadoConciliacionTesoreriaDto;
@@ -29,11 +30,12 @@ class ServicioConciliacionTesoreriaTest {
     private final DocumentoRadianRepository documentoRepository = mock(DocumentoRadianRepository.class);
     private final AsientoContableRepository asientoRepository = mock(AsientoContableRepository.class);
     private final ConciliacionRepository conciliacionRepository = mock(ConciliacionRepository.class);
+    private final ConciliacionTesoreriaRepository conciliacionTesoreriaRepository = mock(ConciliacionTesoreriaRepository.class);
 
     @Test
     void requiereAccesoABaseDeDatos() {
         ServicioConciliacion servicio = new ServicioConciliacion(documentoRepository, asientoRepository,
-                conciliacionRepository);
+                conciliacionRepository, conciliacionTesoreriaRepository);
 
         assertThrows(IllegalStateException.class,
                 () -> servicio.conciliarTesoreria(1L, List.of(movimientoBanco())));
@@ -42,7 +44,7 @@ class ServicioConciliacionTesoreriaTest {
     @Test
     void sinMovimientosDevuelveCeros() {
         ServicioConciliacion servicio = new ServicioConciliacion(documentoRepository, asientoRepository,
-                conciliacionRepository);
+                conciliacionRepository, conciliacionTesoreriaRepository);
         servicio.setJdbc(mock(JdbcTemplate.class));
 
         ResultadoConciliacionTesoreriaDto resultado = servicio.conciliarTesoreria(1L, List.of());
@@ -63,7 +65,7 @@ class ServicioConciliacionTesoreriaTest {
         when(filaLibro.getBigDecimal("valor")).thenReturn(new BigDecimal("100.00"));
 
         ServicioConciliacion servicio = new ServicioConciliacion(documentoRepository, asientoRepository,
-                conciliacionRepository);
+                conciliacionRepository, conciliacionTesoreriaRepository);
         servicio.setJdbc(jdbcConLibro(filaLibro));
 
         ResultadoConciliacionTesoreriaDto resultado = servicio.conciliarTesoreria(1L,
