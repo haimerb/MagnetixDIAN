@@ -2774,6 +2774,130 @@ export async function listarResumenTerceros(empresaId: number, anio?: number) {
   return data
 }
 
+// ===== ANALYTICS =====
+
+export type AnalyticsKpi = {
+  id: string
+  nombre: string
+  valor: number
+  unidad: string
+  icono: string
+  color: string
+  subtitulo?: string
+}
+
+export type AnalyticsWidget = {
+  id: string
+  nombre: string
+  tipo: 'KPI' | 'CHART' | 'TABLE'
+  icono: string
+  porDefecto: boolean
+  configuracion: Record<string, unknown>
+}
+
+export type AnalyticsWidgetDataPoint = {
+  label: string
+  valor: number
+}
+
+export type DashboardConfig = {
+  widgetsActivos: string[]
+  widgetsDisponibles: AnalyticsWidget[]
+}
+
+export type ReporteProgramado = {
+  id: string
+  nombre: string
+  reporte: string
+  formato: string
+  frecuencia: string
+  diaSemana?: number
+  diaMes?: number
+  hora: string
+  destinatarios: string[]
+  filtros: Record<string, unknown>
+  activo: boolean
+  creadoEn: string
+  ultimaEjecucion?: string
+}
+
+export type ReporteProgramadoRequest = {
+  nombre: string
+  reporte: string
+  formato: string
+  frecuencia: string
+  diaSemana?: number
+  diaMes?: number
+  hora: string
+  destinatarios: string[]
+  filtros: Record<string, unknown>
+}
+
+export async function obtenerKpisDashboard(empresaId: number) {
+  const { data } = await api.get<AnalyticsKpi[]>(`/empresas/${empresaId}/analytics/kpis`)
+  return data
+}
+
+export async function obtenerWidgetsDisponibles(empresaId: number) {
+  const { data } = await api.get<AnalyticsWidget[]>(`/empresas/${empresaId}/analytics/widgets`)
+  return data
+}
+
+export async function obtenerConfiguracionDashboard(empresaId: number) {
+  const { data } = await api.get<DashboardConfig>(`/empresas/${empresaId}/analytics/dashboard`)
+  return data
+}
+
+export async function guardarConfiguracionDashboard(empresaId: number, widgetsActivos: string[]) {
+  const { data } = await api.put<DashboardConfig>(`/empresas/${empresaId}/analytics/dashboard`, { widgetsActivos })
+  return data
+}
+
+export async function listarReportesProgramados(empresaId: number) {
+  const { data } = await api.get<ReporteProgramado[]>(`/empresas/${empresaId}/analytics/reportes-programados`)
+  return data
+}
+
+export async function crearReporteProgramado(empresaId: number, request: ReporteProgramadoRequest) {
+  const { data } = await api.post<ReporteProgramado>(`/empresas/${empresaId}/analytics/reportes-programados`, request)
+  return data
+}
+
+export async function eliminarReporteProgramado(empresaId: number, reporteId: string) {
+  await api.delete(`/empresas/${empresaId}/analytics/reportes-programados/${reporteId}`)
+}
+
+export async function toggleReporteProgramado(empresaId: number, reporteId: string, activo: boolean) {
+  await api.put(`/empresas/${empresaId}/analytics/reportes-programados/${reporteId}/toggle`, { activo })
+}
+
+export async function obtenerSerieFacturacion(empresaId: number, meses: number = 12) {
+  const { data } = await api.get<Record<string, AnalyticsWidgetDataPoint[]>>(`/empresas/${empresaId}/analytics/serie-facturacion`, {
+    params: { meses }
+  })
+  return data
+}
+
+export async function exportarReporteAnalytics(empresaId: number, params: {
+  reporte: string
+  formato: string
+  fechaDesde?: string
+  fechaHasta?: string
+  fechaCorte?: string
+  codigoCuenta?: string
+  centroCostoId?: number
+  terceroId?: number
+  fechaComparativa?: string
+  fechaDesdeComparativa?: string
+  fechaHastaComparativa?: string
+}): Promise<Blob> {
+  const { data } = await api.get(`/empresas/${empresaId}/analytics/exportar`, {
+    params,
+    responseType: 'blob'
+  })
+  return data
+}
+
 export type RegimenContable = {
   id?: number
   codigo?: string
