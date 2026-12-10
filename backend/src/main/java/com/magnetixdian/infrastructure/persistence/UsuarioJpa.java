@@ -10,6 +10,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 
 import java.time.OffsetDateTime;
@@ -63,6 +64,9 @@ public class UsuarioJpa {
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "empresa_id")
     private EmpresaJpa empresa;
+
+    @OneToMany(mappedBy = "usuario", fetch = FetchType.LAZY, cascade = jakarta.persistence.CascadeType.ALL, orphanRemoval = true)
+    private Set<UsuarioEmpresaJpa> usuarioEmpresas = new HashSet<>();
 
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
@@ -153,6 +157,14 @@ public class UsuarioJpa {
 
     public void setEmpresa(EmpresaJpa empresa) {
         this.empresa = empresa;
+    }
+
+    public Set<UsuarioEmpresaJpa> getUsuarioEmpresas() {
+        return usuarioEmpresas;
+    }
+
+    public void setUsuarioEmpresas(Set<UsuarioEmpresaJpa> usuarioEmpresas) {
+        this.usuarioEmpresas = usuarioEmpresas;
     }
 
     public void setUsername(String username) {
