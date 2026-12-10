@@ -3,6 +3,7 @@ import AccountBalanceOutlinedIcon from '@mui/icons-material/AccountBalanceOutlin
 import AccountBalanceWalletOutlinedIcon from '@mui/icons-material/AccountBalanceWalletOutlined'
 import ApartmentOutlinedIcon from '@mui/icons-material/ApartmentOutlined'
 import AssessmentOutlinedIcon from '@mui/icons-material/AssessmentOutlined'
+import ShowChartOutlinedIcon from '@mui/icons-material/ShowChartOutlined'
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined'
 import FactCheckOutlinedIcon from '@mui/icons-material/FactCheckOutlined'
 import IntegrationInstructionsOutlinedIcon from '@mui/icons-material/IntegrationInstructionsOutlined'
@@ -105,6 +106,11 @@ export const NAVEGACION: ElementoNavegacion[] = [
     to: '/app/reportes',
     label: 'Reportes',
     icon: <AssessmentOutlinedIcon />,
+  },
+  {
+    to: '/app/analytics',
+    label: 'Analytics / BI',
+    icon: <ShowChartOutlinedIcon />,
   },
   {
     to: '/app/admin',
