@@ -58,6 +58,7 @@ npx wrangler deploy --temporary   # Sube a *.shrub-picture.workers.dev (no requi
 - `hotfix/<issue>-slug` nace de `main`, se mergea a `main` y se back-mergea a `develop`.
 - `release/<version>` nace de `develop`, se mergea a `main` y se back-mergea a `develop`.
 - Squash para feature/fix/chore; merge para release/hotfix/sincronización. Nunca push directo a `main` ni `develop`.
+- **CI obligatorio**: Siempre que se dispare un CI (GitHub Actions), observar y corregir cualquier error. No preguntar al usuario si desea monitoreo; es obligatorio. Si fallan tests/lint/build, arreglar antes de mergear. Checks de protección (`required-checks`, `seguridad`) pueden fallar sin bloquear deploy funcional, pero tests/backend/frontend deben pasar.
 
 ## Database (Docker)
 
