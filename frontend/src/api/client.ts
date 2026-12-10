@@ -102,7 +102,13 @@ export function session() {
   if (!token) return null
   try {
     const payload = JSON.parse(atob(token.split('.')[1]))
-    return { username: payload.sub, roles: payload.roles as string[], empresaId: null }
+    return {
+      username: payload.sub,
+      roles: payload.roles as string[],
+      empresaId: null,
+      empresas: [],
+      empresaActualId: typeof payload.empresaActualId === 'number' ? payload.empresaActualId : null,
+    }
   } catch {
     return null
   }
@@ -125,6 +131,14 @@ export type LoginResponse = {
   roles: string[]
 }
 
+export type EmpresaAcceso = {
+  id: number
+  nit: string
+  razonSocial: string
+  rolEmpresa: string
+  esPrincipal: boolean
+}
+
 export type PerfilUsuario = {
   id: number
   username: string
@@ -134,6 +148,20 @@ export type PerfilUsuario = {
   empresaId: number | null
   empresaNit: string | null
   empresaRazonSocial: string | null
+  empresas: EmpresaAcceso[]
+  empresaActualId: number | null
+}
+
+export type CambiarEmpresaRequest = {
+  empresaId: number
+}
+
+export type CambiarEmpresaResponse = {
+  accessToken: string
+  refreshToken: string
+  username: string
+  roles: string[]
+  empresaActualId: number
 }
 
 export type CargaResultado = {
@@ -538,6 +566,16 @@ export async function aceptarInvitacion(token: string, password: string) {
 
 export async function cambiarPassword(passwordActual: string, passwordNueva: string) {
   await api.post('/auth/change-password', { passwordActual, passwordNueva }, { skipGlobalError: true })
+}
+
+export async function listarMisEmpresas() {
+  const { data } = await api.get<EmpresaAcceso[]>('/auth/empresas')
+  return data
+}
+
+export async function cambiarEmpresaActual(empresaId: number) {
+  const { data } = await api.post<CambiarEmpresaResponse>('/auth/empresas/cambiar', { empresaId })
+  return data
 }
 
 export type RegistroEmpresaRequest = {

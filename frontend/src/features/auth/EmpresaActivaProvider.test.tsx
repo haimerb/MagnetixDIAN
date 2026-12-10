@@ -1,12 +1,13 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { api, listarPeriodosContables } from '../../api/client'
+import { listarMisEmpresas, listarPeriodosContables, cambiarEmpresaActual } from '../../api/client'
 import { EmpresaActivaProvider } from './EmpresaActivaProvider'
 import { useEmpresaOperacion } from './useEmpresaOperacion'
 
 vi.mock('../../api/client', () => ({
-  api: { get: vi.fn() },
+  listarMisEmpresas: vi.fn(),
   listarPeriodosContables: vi.fn(),
+  cambiarEmpresaActual: vi.fn(),
 }))
 
 const { sesionMock } = vi.hoisted(() => ({
@@ -14,11 +15,16 @@ const { sesionMock } = vi.hoisted(() => ({
     username: 'admin',
     roles: ['ROLE_ADMIN'],
     empresaId: null as number | null,
+    empresas: [
+      { id: 1, nit: '900123456', razonSocial: 'Empresa Uno', rolEmpresa: 'USUARIO', esPrincipal: true },
+      { id: 2, nit: '900654321', razonSocial: 'Empresa Dos', rolEmpresa: 'USUARIO', esPrincipal: false },
+    ],
+    empresaActualId: 1,
   },
 }))
 
 vi.mock('./useAuth', () => ({
-  useAuth: () => ({ sesion: sesionMock }),
+  useAuth: () => ({ sesion: sesionMock, cambiarEmpresa: vi.fn() }),
 }))
 
 function Consumidor() {
@@ -39,38 +45,10 @@ function Consumidor() {
 describe('EmpresaActivaProvider', () => {
   beforeEach(() => {
     localStorage.clear()
-    vi.mocked(api.get).mockResolvedValue({
-      data: [
-        {
-          id: 1,
-          nit: '900123456',
-          razonSocial: 'Empresa Uno',
-          regimen: 'COMUN',
-          tipoDocumento: 'NIT',
-          granContribuyente: false,
-          direccion: null,
-          ciudad: null,
-          departamento: null,
-          codigoDane: null,
-          email: null,
-          createdAt: '2026-01-01',
-        },
-        {
-          id: 2,
-          nit: '900654321',
-          razonSocial: 'Empresa Dos',
-          regimen: 'COMUN',
-          tipoDocumento: 'NIT',
-          granContribuyente: false,
-          direccion: null,
-          ciudad: null,
-          departamento: null,
-          codigoDane: null,
-          email: null,
-          createdAt: '2026-01-01',
-        },
-      ],
-    })
+    vi.mocked(listarMisEmpresas).mockResolvedValue([
+      { id: 1, nit: '900123456', razonSocial: 'Empresa Uno', rolEmpresa: 'USUARIO', esPrincipal: true },
+      { id: 2, nit: '900654321', razonSocial: 'Empresa Dos', rolEmpresa: 'USUARIO', esPrincipal: false },
+    ])
     vi.mocked(listarPeriodosContables).mockImplementation(async (empresaId: number) => [
       {
         id: empresaId === 1 ? 10 : 20,
@@ -81,6 +59,13 @@ describe('EmpresaActivaProvider', () => {
         estado: 'ABIERTO',
       },
     ])
+    vi.mocked(cambiarEmpresaActual).mockResolvedValue({
+      accessToken: 'new-access-token',
+      refreshToken: 'new-refresh-token',
+      username: 'admin',
+      roles: ['ROLE_ADMIN'],
+      empresaActualId: 2,
+    })
   })
 
   it('carga empresas y periodos, y permite cambiar la empresa activa', async () => {
