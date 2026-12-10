@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { finalizarPeticion, iniciarPeticion } from './progreso'
+import { enqueueRequest } from '../features/pwa/OfflineQueue'
 
 const TOKEN_KEY = 'magnetixdian_token'
 const REFRESH_KEY = 'magnetixdian_refresh'
@@ -75,7 +76,19 @@ api.interceptors.response.use(
   },
   async (error) => {
     finalizarPeticion()
-    const original = error.config as { _retry?: boolean } & typeof error.config
+    const original = error.config as { _retry?: boolean; _offline?: boolean } & typeof error.config
+
+    if (!navigator.onLine && !original._offline && original.method !== 'GET') {
+      original._offline = true
+      const headers: Record<string, string> = {}
+      Object.entries(original.headers || {}).forEach(([k, v]) => {
+        if (typeof v === 'string') headers[k] = v
+      })
+      enqueueRequest(original.url || '', original.method?.toUpperCase() || 'POST', headers, original.data)
+      window.dispatchEvent(new CustomEvent(EVENTO_ERROR_API, { detail: 'Sin conexión. La solicitud se enviará cuando vuelva la conexión.' }))
+      return Promise.reject({ ...error, offline: true })
+    }
+
     if (error.response?.status === 401 && !original._retry) {
       original._retry = true
       if (localStorage.getItem(REFRESH_KEY)) {
@@ -102,7 +115,13 @@ export function session() {
   if (!token) return null
   try {
     const payload = JSON.parse(atob(token.split('.')[1]))
-    return { username: payload.sub, roles: payload.roles as string[], empresaId: null }
+    return {
+      username: payload.sub,
+      roles: payload.roles as string[],
+      empresaId: null,
+      empresas: [],
+      empresaActualId: typeof payload.empresaActualId === 'number' ? payload.empresaActualId : null,
+    }
   } catch {
     return null
   }
@@ -125,6 +144,14 @@ export type LoginResponse = {
   roles: string[]
 }
 
+export type EmpresaAcceso = {
+  id: number
+  nit: string
+  razonSocial: string
+  rolEmpresa: string
+  esPrincipal: boolean
+}
+
 export type PerfilUsuario = {
   id: number
   username: string
@@ -134,6 +161,20 @@ export type PerfilUsuario = {
   empresaId: number | null
   empresaNit: string | null
   empresaRazonSocial: string | null
+  empresas: EmpresaAcceso[]
+  empresaActualId: number | null
+}
+
+export type CambiarEmpresaRequest = {
+  empresaId: number
+}
+
+export type CambiarEmpresaResponse = {
+  accessToken: string
+  refreshToken: string
+  username: string
+  roles: string[]
+  empresaActualId: number
 }
 
 export type CargaResultado = {
@@ -538,6 +579,16 @@ export async function aceptarInvitacion(token: string, password: string) {
 
 export async function cambiarPassword(passwordActual: string, passwordNueva: string) {
   await api.post('/auth/change-password', { passwordActual, passwordNueva }, { skipGlobalError: true })
+}
+
+export async function listarMisEmpresas() {
+  const { data } = await api.get<EmpresaAcceso[]>('/auth/empresas')
+  return data
+}
+
+export async function cambiarEmpresaActual(empresaId: number) {
+  const { data } = await api.post<CambiarEmpresaResponse>('/auth/empresas/cambiar', { empresaId })
+  return data
 }
 
 export type RegistroEmpresaRequest = {
@@ -1892,10 +1943,14 @@ export type ReenviarVerificacionResponse = {
 
 export type Invitacion = {
   id: number
+  tokenHash?: string
   email: string
+  nombre?: string | null
   empresaId: number
   rol: string
   estado: string
+  createdAt?: string | null
+  actualizadoEn?: string | null
   expiraEn: string | null
 }
 
@@ -2720,6 +2775,130 @@ export async function listarResumenCuentas(empresaId: number, anio?: number) {
 export async function listarResumenTerceros(empresaId: number, anio?: number) {
   const sufijo = anio != null ? `?anio=${anio}` : ''
   const { data } = await api.get<ResumenContableDto[]>(`/empresas/${empresaId}/contabilidad/resumen-terceros${sufijo}`)
+  return data
+}
+
+// ===== ANALYTICS =====
+
+export type AnalyticsKpi = {
+  id: string
+  nombre: string
+  valor: number
+  unidad: string
+  icono: string
+  color: string
+  subtitulo?: string
+}
+
+export type AnalyticsWidget = {
+  id: string
+  nombre: string
+  tipo: 'KPI' | 'CHART' | 'TABLE'
+  icono: string
+  porDefecto: boolean
+  configuracion: Record<string, unknown>
+}
+
+export type AnalyticsWidgetDataPoint = {
+  label: string
+  valor: number
+}
+
+export type DashboardConfig = {
+  widgetsActivos: string[]
+  widgetsDisponibles: AnalyticsWidget[]
+}
+
+export type ReporteProgramado = {
+  id: string
+  nombre: string
+  reporte: string
+  formato: string
+  frecuencia: string
+  diaSemana?: number
+  diaMes?: number
+  hora: string
+  destinatarios: string[]
+  filtros: Record<string, unknown>
+  activo: boolean
+  creadoEn: string
+  ultimaEjecucion?: string
+}
+
+export type ReporteProgramadoRequest = {
+  nombre: string
+  reporte: string
+  formato: string
+  frecuencia: string
+  diaSemana?: number
+  diaMes?: number
+  hora: string
+  destinatarios: string[]
+  filtros: Record<string, unknown>
+}
+
+export async function obtenerKpisDashboard(empresaId: number) {
+  const { data } = await api.get<AnalyticsKpi[]>(`/empresas/${empresaId}/analytics/kpis`)
+  return data
+}
+
+export async function obtenerWidgetsDisponibles(empresaId: number) {
+  const { data } = await api.get<AnalyticsWidget[]>(`/empresas/${empresaId}/analytics/widgets`)
+  return data
+}
+
+export async function obtenerConfiguracionDashboard(empresaId: number) {
+  const { data } = await api.get<DashboardConfig>(`/empresas/${empresaId}/analytics/dashboard`)
+  return data
+}
+
+export async function guardarConfiguracionDashboard(empresaId: number, widgetsActivos: string[]) {
+  const { data } = await api.put<DashboardConfig>(`/empresas/${empresaId}/analytics/dashboard`, { widgetsActivos })
+  return data
+}
+
+export async function listarReportesProgramados(empresaId: number) {
+  const { data } = await api.get<ReporteProgramado[]>(`/empresas/${empresaId}/analytics/reportes-programados`)
+  return data
+}
+
+export async function crearReporteProgramado(empresaId: number, request: ReporteProgramadoRequest) {
+  const { data } = await api.post<ReporteProgramado>(`/empresas/${empresaId}/analytics/reportes-programados`, request)
+  return data
+}
+
+export async function eliminarReporteProgramado(empresaId: number, reporteId: string) {
+  await api.delete(`/empresas/${empresaId}/analytics/reportes-programados/${reporteId}`)
+}
+
+export async function toggleReporteProgramado(empresaId: number, reporteId: string, activo: boolean) {
+  await api.put(`/empresas/${empresaId}/analytics/reportes-programados/${reporteId}/toggle`, { activo })
+}
+
+export async function obtenerSerieFacturacion(empresaId: number, meses: number = 12) {
+  const { data } = await api.get<Record<string, AnalyticsWidgetDataPoint[]>>(`/empresas/${empresaId}/analytics/serie-facturacion`, {
+    params: { meses }
+  })
+  return data
+}
+
+export async function exportarReporteAnalytics(empresaId: number, params: {
+  reporte: string
+  formato: string
+  fechaDesde?: string
+  fechaHasta?: string
+  fechaCorte?: string
+  codigoCuenta?: string
+  centroCostoId?: number
+  terceroId?: number
+  fechaComparativa?: string
+  fechaDesdeComparativa?: string
+  fechaHastaComparativa?: string
+}): Promise<Blob> {
+  const { data } = await api.get(`/empresas/${empresaId}/analytics/exportar`, {
+    params,
+    responseType: 'blob'
+  })
   return data
 }
 

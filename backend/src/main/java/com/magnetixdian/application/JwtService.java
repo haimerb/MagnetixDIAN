@@ -39,22 +39,22 @@ public class JwtService {
                 ));
     }
 
-    public String generarAccessToken(String username, List<String> roles) {
-        return construir(username, roles, properties.expirationMs(), UUID.randomUUID().toString());
+    public String generarAccessToken(String username, List<String> roles, Long empresaActualId) {
+        return construir(username, roles, properties.expirationMs(), UUID.randomUUID().toString(), empresaActualId);
     }
 
     public String generarRefreshToken(String username, String jti) {
-        return construir(username, List.of(), properties.refreshExpirationMs(), jti);
+        return construir(username, List.of(), properties.refreshExpirationMs(), jti, null);
     }
 
-    private String construir(String username, List<String> roles, long expMs, String jti) {
+    private String construir(String username, List<String> roles, long expMs, String jti, Long empresaActualId) {
         Date ahora = new Date();
         Date expiracion = new Date(ahora.getTime() + expMs);
         String kid = properties.primaryKeyId();
         return Jwts.builder()
                 .id(jti)
                 .subject(username)
-                .claims(Map.of("roles", roles))
+                .claims(Map.of("roles", roles, "empresaActualId", empresaActualId))
                 .issuedAt(ahora)
                 .expiration(expiracion)
                 .header().add("kid", kid).and()
@@ -76,6 +76,21 @@ public class JwtService {
         return roles instanceof List<?> lista
                 ? lista.stream().map(String::valueOf).toList()
                 : List.of();
+    }
+
+    public Long extraerEmpresaActualId(String token) {
+        Object empresaId = claims(token).get("empresaActualId");
+        if (empresaId instanceof Number) {
+            return ((Number) empresaId).longValue();
+        }
+        if (empresaId instanceof String) {
+            try {
+                return Long.valueOf((String) empresaId);
+            } catch (NumberFormatException e) {
+                return null;
+            }
+        }
+        return null;
     }
 
     public String extraerKeyId(String token) {

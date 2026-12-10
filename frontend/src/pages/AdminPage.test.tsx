@@ -14,9 +14,19 @@ vi.mock('./BrandingPage', () => ({ default: () => <div>BrandingPage</div> }))
 vi.mock('./IntegracionesPage', () => ({ default: () => <div>IntegracionesPage</div> }))
 vi.mock('./SuscripcionPage', () => ({ default: () => <div>SuscripcionPage</div> }))
 
+function sesionMock(roles: string[], empresaId = 1): Sesion {
+  return {
+    username: 'admin',
+    roles,
+    empresaId,
+    empresas: [{ id: empresaId, nit: '900', razonSocial: 'Empresa Test', rolEmpresa: 'USUARIO', esPrincipal: true }],
+    empresaActualId: empresaId,
+  }
+}
+
 function renderAdmin(sesion: Sesion) {
   return render(
-    <AuthContext.Provider value={{ sesion, login: vi.fn(), logout: vi.fn() }}>
+    <AuthContext.Provider value={{ sesion, login: vi.fn(), logout: vi.fn(), cambiarEmpresa: vi.fn() }}>
       <AdminPage />
     </AuthContext.Provider>,
   )
@@ -24,7 +34,7 @@ function renderAdmin(sesion: Sesion) {
 
 describe('AdminPage', () => {
   it('oculta acciones y pestañas admin sin ROLE_ADMIN', () => {
-    renderAdmin({ username: 'admin', roles: ['ROLE_CONTADOR'], empresaId: 1 })
+    renderAdmin(sesionMock(['ROLE_CONTADOR']))
 
     expect(screen.queryByRole('tab', { name: 'Usuarios' })).not.toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: 'Administración' })).not.toBeInTheDocument()
@@ -34,7 +44,7 @@ describe('AdminPage', () => {
   })
 
   it('muestra acciones admin con ROLE_ADMIN', () => {
-    renderAdmin({ username: 'admin', roles: ['ROLE_ADMIN'], empresaId: 1 })
+    renderAdmin(sesionMock(['ROLE_ADMIN']))
 
     expect(screen.getByRole('tab', { name: 'Usuarios' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Administración' })).toBeInTheDocument()

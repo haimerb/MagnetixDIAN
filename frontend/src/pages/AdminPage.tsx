@@ -7,6 +7,7 @@ import AuditoriaPanel from '../components/admin/AuditoriaPanel'
 import CalendarioPanel from '../components/admin/CalendarioPanel'
 import EmpresasPanel from '../components/admin/EmpresasPanel'
 import EnviosPanel from '../components/admin/EnviosPanel'
+import InvitacionesPanel from '../components/admin/InvitacionesPanel'
 import UsuariosPanel from '../components/admin/UsuariosPanel'
 import PageHeader from '../components/ui/PageHeader'
 import BrandingPage from './BrandingPage'
@@ -15,13 +16,10 @@ import SuscripcionPage from './SuscripcionPage'
 import ExogenaAdminPanel from '../components/admin/ExogenaAdminPanel'
 import { usePermisos } from '../features/auth/usePermisos'
 
-type TabIdx = 'usuarios' | 'identidad' | 'integraciones' | 'suscripcion' | 'administracion' | 'exogena'
-type AdminTabIdx = 'empresas' | 'calendario' | 'envios' | 'auditoria'
-
 export default function AdminPage() {
   const { isAdmin } = usePermisos()
-  const [tab, setTab] = useState<TabIdx>(isAdmin ? 'usuarios' : 'identidad')
-  const [adminTab, setAdminTab] = useState<AdminTabIdx>('empresas')
+  const [tab, setTab] = useState<'usuarios' | 'identidad' | 'integraciones' | 'suscripcion' | 'administracion' | 'exogena' | 'invitaciones'>(isAdmin ? 'usuarios' : 'identidad')
+  const [adminTab, setAdminTab] = useState<'empresas' | 'calendario' | 'envios' | 'auditoria'>('empresas')
   const [error, setError] = useState<string | null>(null)
 
   return (
@@ -39,11 +37,13 @@ export default function AdminPage() {
         <Tab label="Identidad visual" value="identidad" />
         <Tab label="Integraciones" value="integraciones" />
         <Tab label="Suscripción" value="suscripcion" />
+        {isAdmin && <Tab label="Invitaciones" value="invitaciones" />}
         {isAdmin && <Tab label="Administración" value="administracion" />}
         {isAdmin && <Tab label="Exógena" value="exogena" />}
       </Tabs>
 
       {tab === 'usuarios' && isAdmin && <UsuariosPanel onError={setError} />}
+      {tab === 'invitaciones' && isAdmin && <InvitacionesPanel onError={setError} />}
       {tab === 'identidad' && <BrandingPage ocultarEncabezado />}
       {tab === 'integraciones' && <IntegracionesPage ocultarEncabezado />}
       {tab === 'suscripcion' && <SuscripcionPage ocultarEncabezado />}

@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -87,6 +88,44 @@ public class ErpController {
         return ResponseEntity.ok(compras.listarRecepciones(empresaId));
     }
 
+    // ===== 3-WAY MATCH =====
+    @PostMapping("/compras/match-tres-vias")
+    public ResponseEntity<MatchTresViasDto> matchTresVias(@PathVariable Long empresaId, @RequestBody MatchTresViasRequestDto request, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(compras.matchTresVias(empresaId, request));
+    }
+
+    @PostMapping("/compras/{compraId}/vincular-factura")
+    public ResponseEntity<MatchTresViasDto> vincularFactura(@PathVariable Long empresaId, @PathVariable Long compraId, @RequestParam Long facturaId, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(compras.vincularFacturaYMatch(empresaId, compraId, facturaId));
+    }
+
+    // ===== REQUISICIONES =====
+    @PostMapping("/compras/requisiciones")
+    public ResponseEntity<RequisicionDto> crearRequisicion(@PathVariable Long empresaId, @RequestBody RequisicionRequestDto request, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(compras.crearRequisicion(empresaId, request));
+    }
+
+    @GetMapping("/compras/requisiciones")
+    public ResponseEntity<List<RequisicionDto>> listarRequisiciones(@PathVariable Long empresaId, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(compras.listarRequisiciones(empresaId));
+    }
+
+    @PutMapping("/compras/requisiciones/{requisicionId}")
+    public ResponseEntity<RequisicionDto> actualizarRequisicion(@PathVariable Long empresaId, @PathVariable Long requisicionId, @RequestBody RequisicionRequestDto request, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(compras.actualizarRequisicion(empresaId, requisicionId, request));
+    }
+
+    @PutMapping("/compras/requisiciones/{requisicionId}/estado")
+    public ResponseEntity<RequisicionDto> cambiarEstadoRequisicion(@PathVariable Long empresaId, @PathVariable Long requisicionId, @RequestParam String estado, @RequestParam(required = false) String aprobadoPor, @RequestParam(required = false) String motivoRechazo, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(compras.cambiarEstadoRequisicion(empresaId, requisicionId, estado, aprobadoPor, motivoRechazo));
+    }
+
     @PostMapping("/inventario/movimientos")
     public ResponseEntity<MovimientoInventarioDto> registrarMovimiento(@PathVariable Long empresaId, @RequestBody MovimientoInventarioRequestDto request, Authentication auth) {
         autorizacion.verificar(empresaId, auth);
@@ -153,6 +192,14 @@ public class ErpController {
         return ResponseEntity.ok(tesoreria.listarCobrosCliente(empresaId));
     }
 
+    @GetMapping("/tesoreria/proyeccion-caja")
+    public ResponseEntity<ProyeccionCajaDto> proyeccionCaja(@PathVariable Long empresaId,
+                                                            @RequestParam(defaultValue = "90") int diasHorizonte,
+                                                            Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(tesoreria.proyeccionCaja(empresaId, diasHorizonte));
+    }
+
     @PostMapping("/activos")
     public ResponseEntity<ActivoDto> darAltaActivo(@PathVariable Long empresaId, @RequestBody ActivoRequestDto request, Authentication auth) {
         autorizacion.verificar(empresaId, auth);
@@ -199,5 +246,155 @@ public class ErpController {
     public ResponseEntity<SincronizacionErpDto> sincronizar(@PathVariable Long empresaId, @PathVariable String proveedor, @RequestParam(defaultValue = "GENERAL") String tipo, Authentication auth) {
         autorizacion.verificar(empresaId, auth);
         return ResponseEntity.ok(integraciones.sincronizar(empresaId, proveedor, tipo));
+    }
+
+    // ===== LEADS =====
+    @PostMapping("/crm/leads")
+    public ResponseEntity<LeadDto> crearLead(@PathVariable Long empresaId, @RequestBody LeadRequestDto request, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(ventas.crearLead(empresaId, request));
+    }
+
+    @GetMapping("/crm/leads")
+    public ResponseEntity<List<LeadDto>> listarLeads(@PathVariable Long empresaId, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(ventas.listarLeads(empresaId));
+    }
+
+    @PutMapping("/crm/leads/{leadId}")
+    public ResponseEntity<LeadDto> actualizarLead(@PathVariable Long empresaId, @PathVariable Long leadId, @RequestBody LeadRequestDto request, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(ventas.actualizarLead(empresaId, leadId, request));
+    }
+
+    @PutMapping("/crm/leads/{leadId}/estado")
+    public ResponseEntity<LeadDto> cambiarEstadoLead(@PathVariable Long empresaId, @PathVariable Long leadId, @RequestParam String estado, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(ventas.cambiarEstadoLead(empresaId, leadId, estado));
+    }
+
+    // ===== OPORTUNIDADES =====
+    @PostMapping("/crm/oportunidades")
+    public ResponseEntity<OportunidadDto> crearOportunidad(@PathVariable Long empresaId, @RequestBody OportunidadRequestDto request, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(ventas.crearOportunidad(empresaId, request));
+    }
+
+    @GetMapping("/crm/oportunidades")
+    public ResponseEntity<List<OportunidadDto>> listarOportunidades(@PathVariable Long empresaId, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(ventas.listarOportunidades(empresaId));
+    }
+
+    @PutMapping("/crm/oportunidades/{oportunidadId}")
+    public ResponseEntity<OportunidadDto> actualizarOportunidad(@PathVariable Long empresaId, @PathVariable Long oportunidadId, @RequestBody OportunidadRequestDto request, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(ventas.actualizarOportunidad(empresaId, oportunidadId, request));
+    }
+
+    @PutMapping("/crm/oportunidades/{oportunidadId}/estado")
+    public ResponseEntity<OportunidadDto> cambiarEstadoOportunidad(@PathVariable Long empresaId, @PathVariable Long oportunidadId, @RequestParam String estado, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(ventas.cambiarEstadoOportunidad(empresaId, oportunidadId, estado));
+    }
+
+    // ===== COTIZACIONES =====
+    @PostMapping("/crm/cotizaciones")
+    public ResponseEntity<CotizacionDto> crearCotizacion(@PathVariable Long empresaId, @RequestBody CotizacionRequestDto request, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(ventas.crearCotizacion(empresaId, request));
+    }
+
+    @GetMapping("/crm/cotizaciones")
+    public ResponseEntity<List<CotizacionDto>> listarCotizaciones(@PathVariable Long empresaId, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(ventas.listarCotizaciones(empresaId));
+    }
+
+    @PutMapping("/crm/cotizaciones/{cotizacionId}")
+    public ResponseEntity<CotizacionDto> actualizarCotizacion(@PathVariable Long empresaId, @PathVariable Long cotizacionId, @RequestBody CotizacionRequestDto request, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(ventas.actualizarCotizacion(empresaId, cotizacionId, request));
+    }
+
+    @PutMapping("/crm/cotizaciones/{cotizacionId}/estado")
+    public ResponseEntity<CotizacionDto> cambiarEstadoCotizacion(@PathVariable Long empresaId, @PathVariable Long cotizacionId, @RequestParam String estado, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(ventas.cambiarEstadoCotizacion(empresaId, cotizacionId, estado));
+    }
+    // ===== BODEGAS =====
+    @PostMapping("/inventario/bodegas")
+    public ResponseEntity<BodegaDto> crearBodega(@PathVariable Long empresaId, @RequestBody BodegaRequestDto request, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(inventario.crearBodega(empresaId, request));
+    }
+
+    @GetMapping("/inventario/bodegas")
+    public ResponseEntity<List<BodegaDto>> listarBodegas(@PathVariable Long empresaId, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(inventario.listarBodegas(empresaId));
+    }
+
+    @GetMapping("/inventario/bodegas/activas")
+    public ResponseEntity<List<BodegaDto>> listarBodegasActivas(@PathVariable Long empresaId, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(inventario.listarBodegasActivas(empresaId));
+    }
+
+    @PutMapping("/inventario/bodegas/{bodegaId}")
+    public ResponseEntity<BodegaDto> actualizarBodega(@PathVariable Long empresaId, @PathVariable Long bodegaId, @RequestBody BodegaRequestDto request, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(inventario.actualizarBodega(empresaId, bodegaId, request));
+    }
+
+    @PutMapping("/inventario/bodegas/{bodegaId}/estado")
+    public ResponseEntity<BodegaDto> cambiarEstadoBodega(@PathVariable Long empresaId, @PathVariable Long bodegaId, @RequestParam Boolean activa, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(inventario.cambiarEstadoBodega(empresaId, bodegaId, activa));
+    }
+
+    // ===== CONCILIACIÓN BANCARIA =====
+    @PostMapping("/tesoreria/conciliacion")
+    public ResponseEntity<ConciliacionBancariaDto> conciliarBancaria(@PathVariable Long empresaId, @RequestBody ConciliacionBancariaRequestDto request, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(tesoreria.conciliarBancaria(empresaId, request));
+    }
+
+    @GetMapping("/tesoreria/conciliacion")
+    public ResponseEntity<List<ConciliacionBancariaDto>> listarConciliaciones(@PathVariable Long empresaId, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(tesoreria.listarConciliaciones(empresaId));
+    }
+
+    @GetMapping("/tesoreria/conciliacion/{conciliacionId}")
+    public ResponseEntity<ConciliacionBancariaDto> obtenerConciliacion(@PathVariable Long empresaId, @PathVariable Long conciliacionId, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(tesoreria.obtenerConciliacion(empresaId, conciliacionId));
+    }
+
+    // ===== MOVIMIENTOS RECURRENTES =====
+    @PostMapping("/tesoreria/movimientos-recurrentes")
+    public ResponseEntity<MovimientoRecurrenteDto> crearMovimientoRecurrente(@PathVariable Long empresaId, @RequestBody MovimientoRecurrenteRequestDto request, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(tesoreria.crearMovimientoRecurrente(empresaId, request));
+    }
+
+    @GetMapping("/tesoreria/movimientos-recurrentes")
+    public ResponseEntity<List<MovimientoRecurrenteDto>> listarMovimientosRecurrentes(@PathVariable Long empresaId, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(tesoreria.listarMovimientosRecurrentes(empresaId));
+    }
+
+    @GetMapping("/tesoreria/movimientos-recurrentes/pendientes")
+    public ResponseEntity<List<MovimientoRecurrenteDto>> listarMovimientosRecurrentesPendientes(@PathVariable Long empresaId, @RequestParam LocalDate fechaHasta, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(tesoreria.listarMovimientosRecurrentesPendientes(empresaId, fechaHasta));
+    }
+
+    @PostMapping("/tesoreria/procesar-recurrentes")
+    public ResponseEntity<Void> procesarMovimientosRecurrentes(@PathVariable Long empresaId, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        tesoreria.procesarMovimientosRecurrentes();
+        return ResponseEntity.ok().build();
     }
 }

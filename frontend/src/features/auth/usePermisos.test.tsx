@@ -4,6 +4,16 @@ import { AuthContext } from './AuthContext'
 import type { Sesion } from './AuthContext'
 import { usePermisos } from './usePermisos'
 
+function sesionMock(roles: string[], empresaId = 1): Sesion {
+  return {
+    username: 'admin',
+    roles,
+    empresaId,
+    empresas: [{ id: empresaId, nit: '900', razonSocial: 'Empresa Test', rolEmpresa: 'USUARIO', esPrincipal: true }],
+    empresaActualId: empresaId,
+  }
+}
+
 function Probe() {
   const { hasRole, isAdmin } = usePermisos()
   return (
@@ -16,7 +26,7 @@ function Probe() {
 
 function renderConSesion(sesion: Sesion | null) {
   return render(
-    <AuthContext.Provider value={{ sesion, login: vi.fn(), logout: vi.fn() }}>
+    <AuthContext.Provider value={{ sesion, login: vi.fn(), logout: vi.fn(), cambiarEmpresa: vi.fn() }}>
       <Probe />
     </AuthContext.Provider>,
   )
@@ -30,7 +40,7 @@ describe('usePermisos', () => {
   })
 
   it('detecta ROLE_ADMIN', () => {
-    renderConSesion({ username: 'admin', roles: ['ROLE_ADMIN'], empresaId: 1 })
+    renderConSesion(sesionMock(['ROLE_ADMIN']))
     expect(screen.getByTestId('hasRole')).toHaveTextContent('true')
     expect(screen.getByTestId('isAdmin')).toHaveTextContent('true')
   })
