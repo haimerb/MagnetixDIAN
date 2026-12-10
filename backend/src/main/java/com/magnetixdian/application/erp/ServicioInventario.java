@@ -3,10 +3,14 @@ package com.magnetixdian.application.erp;
 import com.magnetixdian.domain.erp.evento.MovimientoInventarioEvent;
 import com.magnetixdian.domain.erp.modelo.EstadoErp;
 import com.magnetixdian.domain.erp.modelo.TipoMovimientoInventario;
+import com.magnetixdian.infrastructure.integracion.erp.persistence.ErpBodegaJpa;
+import com.magnetixdian.infrastructure.integracion.erp.persistence.ErpBodegaRepository;
 import com.magnetixdian.infrastructure.integracion.erp.persistence.ErpInventarioMovimientoJpa;
 import com.magnetixdian.infrastructure.integracion.erp.persistence.ErpInventarioMovimientoRepository;
 import com.magnetixdian.infrastructure.integracion.erp.persistence.ErpInventarioSaldoJpa;
 import com.magnetixdian.infrastructure.integracion.erp.persistence.ErpInventarioSaldoRepository;
+import com.magnetixdian.interfaces.dto.erp.BodegaDto;
+import com.magnetixdian.interfaces.dto.erp.BodegaRequestDto;
 import com.magnetixdian.interfaces.dto.erp.ExistenciaInventarioDto;
 import com.magnetixdian.interfaces.dto.erp.MovimientoInventarioDto;
 import com.magnetixdian.interfaces.dto.erp.MovimientoInventarioRequestDto;
@@ -27,12 +31,14 @@ public class ServicioInventario {
 
     private final ErpInventarioMovimientoRepository movimientos;
     private final ErpInventarioSaldoRepository saldos;
+    private final ErpBodegaRepository bodegas;
     private final PublicadorEventosErp publicador;
 
     public ServicioInventario(ErpInventarioMovimientoRepository movimientos, ErpInventarioSaldoRepository saldos,
-                              PublicadorEventosErp publicador) {
+                              ErpBodegaRepository bodegas, PublicadorEventosErp publicador) {
         this.movimientos = movimientos;
         this.saldos = saldos;
+        this.bodegas = bodegas;
         this.publicador = publicador;
     }
 
@@ -165,6 +171,64 @@ public class ServicioInventario {
 
     private MovimientoInventarioDto toDto(ErpInventarioMovimientoJpa e) {
         return new MovimientoInventarioDto(e.getId(), e.getEmpresaId(), e.getTipo(), e.getBodega(), e.getProductoId(), e.getDescripcion(), e.getCantidad(), e.getCostoUnitario(), e.getCostoPromedio(), e.getExistenciaAnterior(), e.getExistenciaNueva(), e.getFecha(), e.getReferenciaTipo(), e.getReferenciaId(), e.getEstado(), e.getObservaciones(), e.getCreatedAt());
+    }
+
+<<<<<<< HEAD
+=======
+    // ===== BODEGAS =====
+    public BodegaDto crearBodega(Long empresaId, BodegaRequestDto r) {
+        ErpBodegaJpa e = new ErpBodegaJpa();
+        e.setEmpresaId(empresaId);
+        e.setCodigo(req(r.codigo(), "codigo"));
+        e.setNombre(req(r.nombre(), "nombre"));
+        e.setDireccion(r.direccion());
+        e.setResponsableId(r.responsableId());
+        e.setResponsableNombre(r.responsableNombre());
+        e.setActiva(r.activa() == null || r.activa());
+        e.setEsPrincipal(r.esPrincipal() != null && r.esPrincipal());
+        e.setObservaciones(r.observaciones());
+        return toDtoBodega(bodegas.save(e));
+    }
+
+    @Transactional(readOnly = true)
+    public List<BodegaDto> listarBodegas(Long empresaId) {
+        return bodegas.findByEmpresaIdOrderByCreatedAtDescIdDesc(empresaId).stream().map(this::toDtoBodega).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<BodegaDto> listarBodegasActivas(Long empresaId) {
+        return bodegas.findByEmpresaIdAndActiva(empresaId, true).stream().map(this::toDtoBodega).toList();
+    }
+
+    public BodegaDto actualizarBodega(Long empresaId, Long bodegaId, BodegaRequestDto r) {
+        ErpBodegaJpa b = bodegas.findByIdAndEmpresaId(bodegaId, empresaId)
+                .orElseThrow(() -> new IllegalArgumentException("Bodega no encontrada"));
+        b.setNombre(r.nombre());
+        b.setDireccion(r.direccion());
+        b.setResponsableId(r.responsableId());
+        b.setResponsableNombre(r.responsableNombre());
+        b.setActiva(r.activa() == null || r.activa());
+        b.setEsPrincipal(r.esPrincipal() != null && r.esPrincipal());
+        b.setObservaciones(r.observaciones());
+        return toDtoBodega(bodegas.save(b));
+    }
+
+    public BodegaDto cambiarEstadoBodega(Long empresaId, Long bodegaId, Boolean activa) {
+        ErpBodegaJpa b = bodegas.findByIdAndEmpresaId(bodegaId, empresaId)
+                .orElseThrow(() -> new IllegalArgumentException("Bodega no encontrada"));
+        b.setActiva(activa);
+        return toDtoBodega(bodegas.save(b));
+    }
+
+    private BodegaDto toDtoBodega(ErpBodegaJpa e) {
+        return new BodegaDto(e.getId(), e.getEmpresaId(), e.getCodigo(), e.getNombre(), e.getDireccion(),
+                e.getResponsableId(), e.getResponsableNombre(), e.getActiva(), e.getEsPrincipal(),
+                e.getObservaciones(), e.getCreatedAt(), e.getUpdatedAt());
+    }
+
+    private String req(String v, String campo) {
+        if (v == null || v.isBlank()) throw new IllegalArgumentException("Campo requerido: " + campo);
+        return v.trim();
     }
 
     private BigDecimal escalarCantidad(BigDecimal v) { return v.setScale(4, RoundingMode.HALF_UP); }
