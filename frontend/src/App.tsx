@@ -46,6 +46,7 @@ const CargaPage = lazy(() => import('./pages/CargaPage'))
 const ImportacionAvanzadaPage = lazy(() => import('./pages/ImportacionAvanzadaPage'))
 const ImportacionUniversalPage = lazy(() => import('./pages/ImportacionUniversalPage'))
 const MigracionContablePage = lazy(() => import('./pages/MigracionContablePage'))
+const AnalyticsDashboardPage = lazy(() => import('./pages/AnalyticsDashboardPage'))
 
 function RequiereAuth({ children }: { children: React.ReactNode }) {
   const { sesion } = useAuth()
@@ -106,6 +107,7 @@ export default function App() {
               <Route path="nomina" element={<NominaPage />} />
               <Route path="documento-soporte" element={<DocumentoSoportePage />} />
               <Route path="reportes" element={<ReportePage />} />
+              <Route path="analytics" element={<AnalyticsDashboardPage />} />
               <Route path="proyectos" element={<ProjectsPage />} />
               <Route path="branding" element={<Navigate to="/app/empresa" replace />} />
               <Route path="validacion/:medioId?" element={<ValidacionPage />} />
