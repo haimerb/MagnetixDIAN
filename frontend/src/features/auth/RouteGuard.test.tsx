@@ -5,10 +5,20 @@ import { AuthContext } from './AuthContext'
 import type { Sesion } from './AuthContext'
 import RouteGuard from './RouteGuard'
 
+function sesionMock(roles: string[], empresaId = 1): Sesion {
+  return {
+    username: 'admin',
+    roles,
+    empresaId,
+    empresas: [{ id: empresaId, nit: '900', razonSocial: 'Empresa Test', rolEmpresa: 'USUARIO', esPrincipal: true }],
+    empresaActualId: empresaId,
+  }
+}
+
 function renderGuard(sesion: Sesion | null, role?: string) {
   return render(
     <MemoryRouter>
-      <AuthContext.Provider value={{ sesion, login: vi.fn(), logout: vi.fn() }}>
+      <AuthContext.Provider value={{ sesion, login: vi.fn(), logout: vi.fn(), cambiarEmpresa: vi.fn() }}>
         <RouteGuard role={role}>
           <div>Contenido protegido</div>
         </RouteGuard>
@@ -19,17 +29,17 @@ function renderGuard(sesion: Sesion | null, role?: string) {
 
 describe('RouteGuard', () => {
   it('muestra contenido autenticado sin rol requerido', () => {
-    renderGuard({ username: 'admin', roles: ['ROLE_USER'], empresaId: 1 })
+    renderGuard(sesionMock(['ROLE_USER']))
     expect(screen.getByText('Contenido protegido')).toBeInTheDocument()
   })
 
   it('oculta contenido sin rol requerido', () => {
-    renderGuard({ username: 'admin', roles: ['ROLE_USER'], empresaId: 1 }, 'ROLE_ADMIN')
+    renderGuard(sesionMock(['ROLE_USER']), 'ROLE_ADMIN')
     expect(screen.queryByText('Contenido protegido')).not.toBeInTheDocument()
   })
 
   it('muestra contenido con rol requerido', () => {
-    renderGuard({ username: 'admin', roles: ['ROLE_ADMIN'], empresaId: 1 }, 'ROLE_ADMIN')
+    renderGuard(sesionMock(['ROLE_ADMIN']), 'ROLE_ADMIN')
     expect(screen.getByText('Contenido protegido')).toBeInTheDocument()
   })
 })

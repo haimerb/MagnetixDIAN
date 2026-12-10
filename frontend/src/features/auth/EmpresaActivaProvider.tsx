@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import { api, listarPeriodosContables } from '../../api/client'
-import type { EmpresaAdmin, PeriodoContable } from '../../api/client'
+import { listarMisEmpresas, listarPeriodosContables } from '../../api/client'
+import type { PeriodoContable } from '../../api/client'
 import { EmpresaActivaContext } from './EmpresaActivaContext'
 import type { EmpresaOpcion } from './EmpresaActivaContext'
 import { useAuth } from './useAuth'
@@ -19,16 +19,15 @@ function guardarNumero(clave: string, valor: number | null) {
   else localStorage.setItem(clave, String(valor))
 }
 
-function opcionDesdeAdmin(empresa: EmpresaAdmin): EmpresaOpcion {
+function opcionDesdeAcceso(empresa: { id: number; nit: string; razonSocial: string; rolEmpresa: string; esPrincipal: boolean }): EmpresaOpcion {
   return { id: empresa.id, nombre: empresa.razonSocial, nit: empresa.nit }
 }
 
 export function EmpresaActivaProvider({ children }: { children: ReactNode }) {
-  const { sesion } = useAuth()
-  const esAdmin = sesion?.roles?.includes('ROLE_ADMIN') ?? false
+  const { sesion, cambiarEmpresa: authCambiarEmpresa } = useAuth()
   const [empresas, setEmpresas] = useState<EmpresaOpcion[]>([])
   const [empresaId, setEmpresaId] = useState<number | null>(
-    sesion?.empresaId ?? leerNumero(CLAVE_EMPRESA),
+    sesion?.empresaActualId ?? sesion?.empresaId ?? leerNumero(CLAVE_EMPRESA),
   )
   const [cargando, setCargando] = useState(true)
   const [periodos, setPeriodos] = useState<PeriodoContable[]>([])
@@ -47,46 +46,48 @@ export function EmpresaActivaProvider({ children }: { children: ReactNode }) {
       }
     }
 
-    if (!esAdmin) {
-      const id = sesion.empresaId
-      setEmpresas(
-        id == null
-          ? []
-          : [
-              {
-                id,
-                nombre: sesion.empresaRazonSocial?.trim() || `Empresa ${id}`,
-                nit: sesion.empresaNit ?? null,
-              },
-            ],
-      )
-      setEmpresaId(id)
-      setCargando(false)
-      return () => {
-        activo = false
-      }
-    }
-
     setCargando(true)
-    api
-      .get<EmpresaAdmin[]>('/admin/empresas', { skipGlobalError: true })
-      .then((res) => {
+    listarMisEmpresas()
+      .then((lista) => {
         if (!activo) return
-        const lista = res.data.map(opcionDesdeAdmin)
-        setEmpresas(lista)
+        const empresasMapeadas = lista.map(opcionDesdeAcceso)
+        setEmpresas(empresasMapeadas)
         setEmpresaId((actual) => {
-          const candidatos = [sesion.empresaId, actual, leerNumero(CLAVE_EMPRESA)]
+          const candidatos = [sesion.empresaActualId, sesion.empresaId, actual, leerNumero(CLAVE_EMPRESA)]
           return (
-            candidatos.find((id) => id != null && lista.some((e) => e.id === id)) ??
-            lista[0]?.id ??
+            candidatos.find((id) => id != null && empresasMapeadas.some((e) => e.id === id)) ??
+            empresasMapeadas[0]?.id ??
             null
           )
         })
       })
       .catch(() => {
         if (!activo) return
-        setEmpresas([])
-        setEmpresaId(sesion.empresaId ?? null)
+        // Fallback: usar datos de la sesión
+        if (sesion.empresas && sesion.empresas.length > 0) {
+          const empresasMapeadas = sesion.empresas.map(opcionDesdeAcceso)
+          setEmpresas(empresasMapeadas)
+          setEmpresaId((actual) => {
+            const candidatos = [sesion.empresaActualId, sesion.empresaId, actual, leerNumero(CLAVE_EMPRESA)]
+            return (
+              candidatos.find((id) => id != null && empresasMapeadas.some((e) => e.id === id)) ??
+              empresasMapeadas[0]?.id ??
+              null
+            )
+          })
+        } else if (sesion.empresaId) {
+          setEmpresas([
+            {
+              id: sesion.empresaId,
+              nombre: sesion.empresaRazonSocial?.trim() || `Empresa ${sesion.empresaId}`,
+              nit: sesion.empresaNit ?? null,
+            },
+          ])
+          setEmpresaId(sesion.empresaId)
+        } else {
+          setEmpresas([])
+          setEmpresaId(null)
+        }
       })
       .finally(() => {
         if (activo) setCargando(false)
@@ -95,7 +96,7 @@ export function EmpresaActivaProvider({ children }: { children: ReactNode }) {
     return () => {
       activo = false
     }
-  }, [esAdmin, sesion])
+  }, [sesion])
 
   useEffect(() => {
     let activo = true
@@ -140,10 +141,25 @@ export function EmpresaActivaProvider({ children }: { children: ReactNode }) {
     }
   }, [empresaId])
 
-  const seleccionarEmpresa = useCallback((id: number | null) => {
-    setEmpresaId(id)
-    guardarNumero(CLAVE_EMPRESA, id)
-  }, [])
+  const seleccionarEmpresa = useCallback(
+    async (id: number | null) => {
+      if (id == null) {
+        setEmpresaId(null)
+        guardarNumero(CLAVE_EMPRESA, null)
+        return
+      }
+      try {
+        // Cambiar empresa en el backend (genera nuevo access token)
+        await authCambiarEmpresa(id)
+        setEmpresaId(id)
+        guardarNumero(CLAVE_EMPRESA, id)
+      } catch (error) {
+        console.error('Error al cambiar empresa:', error)
+        throw error
+      }
+    },
+    [authCambiarEmpresa],
+  )
 
   const seleccionarPeriodo = useCallback(
     (id: number | null) => {
