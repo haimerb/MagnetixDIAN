@@ -86,4 +86,11 @@ public class ServicioRefreshToken {
     public void limpiarExpirados() {
         repository.eliminarExpirados(OffsetDateTime.now().minusDays(7));
     }
+
+    @Transactional(readOnly = true)
+    public String obtenerRefreshTokenActual(Long usuarioId) {
+        return repository.findActivoByUsuarioId(usuarioId)
+                .map(rt -> jwtService.generarRefreshToken(rt.getUsuario().getUsername(), rt.getJti()))
+                .orElse(null);
+    }
 }

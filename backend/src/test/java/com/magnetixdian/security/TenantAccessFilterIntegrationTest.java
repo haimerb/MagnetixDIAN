@@ -2,6 +2,7 @@ package com.magnetixdian.security;
 
 import com.magnetixdian.application.AuthService;
 import com.magnetixdian.interfaces.dto.PerfilUsuarioDto;
+import com.magnetixdian.interfaces.dto.PerfilUsuarioDto.EmpresaAccesoDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -15,6 +16,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import jakarta.servlet.FilterChain;
 
 import java.io.IOException;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -66,7 +68,7 @@ class TenantAccessFilterIntegrationTest {
 
     private void perfil(Long empresaId, java.util.List<String> roles) {
         when(authService.perfil("usuario@test.com"))
-                .thenReturn(new PerfilUsuarioDto(1L, "usuario@test.com", "Usuario Test", "u@test.co", roles, empresaId, "900", "Empresa Test"));
+                .thenReturn(new PerfilUsuarioDto(1L, "usuario@test.com", "Usuario Test", "u@test.co", roles, empresaId, "900", "Empresa Test", List.of(), empresaId));
     }
 
     private void setupSecurityContext() {

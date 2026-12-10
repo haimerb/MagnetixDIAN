@@ -31,7 +31,7 @@ class AutorizacionEmpresaTest {
 
     private void perfil(Long empresaId, List<String> roles) {
         when(authService.perfil("usuario"))
-                .thenReturn(new PerfilUsuarioDto(1L, "usuario", "Usuario", "u@x.co", roles, empresaId, "900", "Empresa"));
+                .thenReturn(new PerfilUsuarioDto(1L, "usuario", "Usuario", "u@x.co", roles, empresaId, "900", "Empresa", List.of(), empresaId));
     }
 
     @Test
