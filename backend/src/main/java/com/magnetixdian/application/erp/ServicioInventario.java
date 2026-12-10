@@ -173,8 +173,6 @@ public class ServicioInventario {
         return new MovimientoInventarioDto(e.getId(), e.getEmpresaId(), e.getTipo(), e.getBodega(), e.getProductoId(), e.getDescripcion(), e.getCantidad(), e.getCostoUnitario(), e.getCostoPromedio(), e.getExistenciaAnterior(), e.getExistenciaNueva(), e.getFecha(), e.getReferenciaTipo(), e.getReferenciaId(), e.getEstado(), e.getObservaciones(), e.getCreatedAt());
     }
 
-<<<<<<< HEAD
-=======
     // ===== BODEGAS =====
     public BodegaDto crearBodega(Long empresaId, BodegaRequestDto r) {
         ErpBodegaJpa e = new ErpBodegaJpa();
