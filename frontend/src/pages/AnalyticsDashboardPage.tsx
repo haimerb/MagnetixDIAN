@@ -324,6 +324,7 @@ function ArApPieChart({ data, loading }: { data: AnalyticsKpi | null; loading: b
   )
 }
 
+
 function ReportesProgramadosPanel({
   reportes,
   loading,
