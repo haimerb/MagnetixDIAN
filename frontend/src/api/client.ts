@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { finalizarPeticion, iniciarPeticion } from './progreso'
+import { enqueueRequest } from '../features/pwa/OfflineQueue'
 
 const TOKEN_KEY = 'magnetixdian_token'
 const REFRESH_KEY = 'magnetixdian_refresh'
@@ -75,7 +76,19 @@ api.interceptors.response.use(
   },
   async (error) => {
     finalizarPeticion()
-    const original = error.config as { _retry?: boolean } & typeof error.config
+    const original = error.config as { _retry?: boolean; _offline?: boolean } & typeof error.config
+
+    if (!navigator.onLine && !original._offline && original.method !== 'GET') {
+      original._offline = true
+      const headers: Record<string, string> = {}
+      Object.entries(original.headers || {}).forEach(([k, v]) => {
+        if (typeof v === 'string') headers[k] = v
+      })
+      enqueueRequest(original.url || '', original.method?.toUpperCase() || 'POST', headers, original.data)
+      window.dispatchEvent(new CustomEvent(EVENTO_ERROR_API, { detail: 'Sin conexión. La solicitud se enviará cuando vuelva la conexión.' }))
+      return Promise.reject({ ...error, offline: true })
+    }
+
     if (error.response?.status === 401 && !original._retry) {
       original._retry = true
       if (localStorage.getItem(REFRESH_KEY)) {
