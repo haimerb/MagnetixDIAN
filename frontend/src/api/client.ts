@@ -1943,10 +1943,14 @@ export type ReenviarVerificacionResponse = {
 
 export type Invitacion = {
   id: number
+  tokenHash?: string
   email: string
+  nombre?: string | null
   empresaId: number
   rol: string
   estado: string
+  createdAt?: string | null
+  actualizadoEn?: string | null
   expiraEn: string | null
 }
 
