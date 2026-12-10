@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -350,5 +351,50 @@ public class ErpController {
     public ResponseEntity<BodegaDto> cambiarEstadoBodega(@PathVariable Long empresaId, @PathVariable Long bodegaId, @RequestParam Boolean activa, Authentication auth) {
         autorizacion.verificar(empresaId, auth);
         return ResponseEntity.ok(inventario.cambiarEstadoBodega(empresaId, bodegaId, activa));
+    }
+
+    // ===== CONCILIACIÓN BANCARIA =====
+    @PostMapping("/tesoreria/conciliacion")
+    public ResponseEntity<ConciliacionBancariaDto> conciliarBancaria(@PathVariable Long empresaId, @RequestBody ConciliacionBancariaRequestDto request, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(tesoreria.conciliarBancaria(empresaId, request));
+    }
+
+    @GetMapping("/tesoreria/conciliacion")
+    public ResponseEntity<List<ConciliacionBancariaDto>> listarConciliaciones(@PathVariable Long empresaId, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(tesoreria.listarConciliaciones(empresaId));
+    }
+
+    @GetMapping("/tesoreria/conciliacion/{conciliacionId}")
+    public ResponseEntity<ConciliacionBancariaDto> obtenerConciliacion(@PathVariable Long empresaId, @PathVariable Long conciliacionId, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(tesoreria.obtenerConciliacion(empresaId, conciliacionId));
+    }
+
+    // ===== MOVIMIENTOS RECURRENTES =====
+    @PostMapping("/tesoreria/movimientos-recurrentes")
+    public ResponseEntity<MovimientoRecurrenteDto> crearMovimientoRecurrente(@PathVariable Long empresaId, @RequestBody MovimientoRecurrenteRequestDto request, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(tesoreria.crearMovimientoRecurrente(empresaId, request));
+    }
+
+    @GetMapping("/tesoreria/movimientos-recurrentes")
+    public ResponseEntity<List<MovimientoRecurrenteDto>> listarMovimientosRecurrentes(@PathVariable Long empresaId, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(tesoreria.listarMovimientosRecurrentes(empresaId));
+    }
+
+    @GetMapping("/tesoreria/movimientos-recurrentes/pendientes")
+    public ResponseEntity<List<MovimientoRecurrenteDto>> listarMovimientosRecurrentesPendientes(@PathVariable Long empresaId, @RequestParam LocalDate fechaHasta, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(tesoreria.listarMovimientosRecurrentesPendientes(empresaId, fechaHasta));
+    }
+
+    @PostMapping("/tesoreria/procesar-recurrentes")
+    public ResponseEntity<Void> procesarMovimientosRecurrentes(@PathVariable Long empresaId, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        tesoreria.procesarMovimientosRecurrentes();
+        return ResponseEntity.ok().build();
     }
 }
