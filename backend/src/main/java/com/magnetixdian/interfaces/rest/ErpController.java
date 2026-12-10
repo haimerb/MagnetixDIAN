@@ -87,6 +87,44 @@ public class ErpController {
         return ResponseEntity.ok(compras.listarRecepciones(empresaId));
     }
 
+    // ===== 3-WAY MATCH =====
+    @PostMapping("/compras/match-tres-vias")
+    public ResponseEntity<MatchTresViasDto> matchTresVias(@PathVariable Long empresaId, @RequestBody MatchTresViasRequestDto request, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(compras.matchTresVias(empresaId, request));
+    }
+
+    @PostMapping("/compras/{compraId}/vincular-factura")
+    public ResponseEntity<MatchTresViasDto> vincularFactura(@PathVariable Long empresaId, @PathVariable Long compraId, @RequestParam Long facturaId, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(compras.vincularFacturaYMatch(empresaId, compraId, facturaId));
+    }
+
+    // ===== REQUISICIONES =====
+    @PostMapping("/compras/requisiciones")
+    public ResponseEntity<RequisicionDto> crearRequisicion(@PathVariable Long empresaId, @RequestBody RequisicionRequestDto request, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(compras.crearRequisicion(empresaId, request));
+    }
+
+    @GetMapping("/compras/requisiciones")
+    public ResponseEntity<List<RequisicionDto>> listarRequisiciones(@PathVariable Long empresaId, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(compras.listarRequisiciones(empresaId));
+    }
+
+    @PutMapping("/compras/requisiciones/{requisicionId}")
+    public ResponseEntity<RequisicionDto> actualizarRequisicion(@PathVariable Long empresaId, @PathVariable Long requisicionId, @RequestBody RequisicionRequestDto request, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(compras.actualizarRequisicion(empresaId, requisicionId, request));
+    }
+
+    @PutMapping("/compras/requisiciones/{requisicionId}/estado")
+    public ResponseEntity<RequisicionDto> cambiarEstadoRequisicion(@PathVariable Long empresaId, @PathVariable Long requisicionId, @RequestParam String estado, @RequestParam(required = false) String aprobadoPor, @RequestParam(required = false) String motivoRechazo, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(compras.cambiarEstadoRequisicion(empresaId, requisicionId, estado, aprobadoPor, motivoRechazo));
+    }
+
     @PostMapping("/inventario/movimientos")
     public ResponseEntity<MovimientoInventarioDto> registrarMovimiento(@PathVariable Long empresaId, @RequestBody MovimientoInventarioRequestDto request, Authentication auth) {
         autorizacion.verificar(empresaId, auth);
