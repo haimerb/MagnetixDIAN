@@ -154,7 +154,7 @@ src/
 ## Deploy activo de MagnetixDIAN — Cloudflare Workers + Render + Supabase
 
 - **Frontend**: Cloudflare Worker (`worker.js` proxya `/api` a Render) + `wrangler.toml`
-  (`[build]` compila Vite solo; `not_found_handling = single-page-application`). 
+  (`[build]` compila Vite solo; `not_found_handling = single-page-application`).
   URL temporal: `https://magnetixdian.shrub-picture.workers.dev` (via `wrangler deploy --temporary`).
   URL permanente objetivo: `https://magnetixdian.hbarbetti-ing.workers.dev` (requiere `CLOUDFLARE_API_TOKEN` en GitHub secrets).
 - **Assets PWA**: `/manifest.webmanifest`, `/sw.js` e `/icon.svg` se sirven desde `ASSETS` con cabeceras propias (`worker.js` + `run_worker_first` en `wrangler.toml`); no pasan por el proxy `/api`.
