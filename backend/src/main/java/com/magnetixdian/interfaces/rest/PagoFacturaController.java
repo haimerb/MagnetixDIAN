@@ -2,6 +2,8 @@ package com.magnetixdian.interfaces.rest;
 
 import com.magnetixdian.application.ServicioPagosArAp;
 import com.magnetixdian.infrastructure.persistence.PagoFacturaJpa;
+import com.magnetixdian.interfaces.dto.AplicarPagoRequest;
+import com.magnetixdian.interfaces.dto.AplicarPagoResponse;
 import com.magnetixdian.security.AutorizacionEmpresa;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -29,5 +31,13 @@ public class PagoFacturaController {
                                                     Authentication authentication) {
         autorizacion.verificar(empresaId, authentication);
         return ResponseEntity.ok(servicio.registrarPagoAr(empresaId, pago));
+    }
+
+    @PostMapping("/aplicar-pago")
+    public ResponseEntity<AplicarPagoResponse> aplicarPago(@PathVariable Long empresaId,
+                                                           @RequestBody AplicarPagoRequest request,
+                                                           Authentication authentication) {
+        autorizacion.verificar(empresaId, authentication);
+        return ResponseEntity.ok(servicio.aplicarPagoAr(empresaId, request));
     }
 }

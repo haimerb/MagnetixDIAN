@@ -369,7 +369,7 @@ public class ServicioAsientos {
                 empresaId, origen, origenId, tipoEvento);
     }
 
-    private PeriodoContableJpa periodoAbierto(Long empresaId, LocalDate fecha) {
+    public PeriodoContableJpa periodoAbierto(Long empresaId, LocalDate fecha) {
         PeriodoContableJpa periodo = periodoRepository.findVigentePorFecha(empresaId, fecha)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "No existe periodo contable para la fecha " + fecha + "."));

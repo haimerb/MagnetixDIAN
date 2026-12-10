@@ -2,6 +2,7 @@ package com.magnetixdian.infrastructure.persistence;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -21,4 +22,6 @@ public interface AsientoContableRepository extends JpaRepository<AsientoContable
 
     List<AsientoContableJpa> findByEmpresaIdAndTipoEventoAndEstadoOrderByFechaAscIdAsc(
             Long empresaId, String tipoEvento, String estado);
+
+    List<AsientoContableJpa> findByEmpresaIdAndFechaBetween(Long empresaId, LocalDate desde, LocalDate hasta);
 }

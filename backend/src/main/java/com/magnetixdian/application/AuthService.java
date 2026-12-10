@@ -1,5 +1,7 @@
 package com.magnetixdian.application;
 
+import com.magnetixdian.infrastructure.persistence.UsuarioEmpresaJpa;
+import com.magnetixdian.infrastructure.persistence.UsuarioEmpresaRepository;
 import com.magnetixdian.infrastructure.persistence.UsuarioJpa;
 import com.magnetixdian.infrastructure.persistence.UsuarioRepository;
 import com.magnetixdian.interfaces.dto.PerfilUsuarioDto;
@@ -31,19 +33,22 @@ public class AuthService {
     private final ServicioRefreshToken refreshTokenService;
     private final PasswordEncoder passwordEncoder;
     private final AuditoriaService auditoria;
+    private final UsuarioEmpresaRepository usuarioEmpresaRepository;
 
     public AuthService(AuthenticationManager authenticationManager,
                        JwtService jwtService,
                        UsuarioRepository usuarioRepository,
                        ServicioRefreshToken refreshTokenService,
                        PasswordEncoder passwordEncoder,
-                       AuditoriaService auditoria) {
+                       AuditoriaService auditoria,
+                       UsuarioEmpresaRepository usuarioEmpresaRepository) {
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
         this.usuarioRepository = usuarioRepository;
         this.refreshTokenService = refreshTokenService;
         this.passwordEncoder = passwordEncoder;
         this.auditoria = auditoria;
+        this.usuarioEmpresaRepository = usuarioEmpresaRepository;
     }
 
     public TokenRespuesta login(String username, String password) {
@@ -63,7 +68,8 @@ public class AuthService {
             if (usuario != null) {
                 restablecerIntentos(usuario);
             }
-            String access = jwtService.generarAccessToken(username, roles);
+            Long empresaActualId = obtenerEmpresaPrincipal(usuario);
+            String access = jwtService.generarAccessToken(username, roles, empresaActualId);
             String refresh = refreshTokenService.emitir(usuario);
             auditoria.registrar(username, "LOGIN_OK", "usuario", usuario.getId(), null);
             return new TokenRespuesta(access, refresh, username, roles);
@@ -97,9 +103,21 @@ public class AuthService {
                 .map(r -> r.getCode())
                 .toList();
 
+        Long empresaActualId = obtenerEmpresaPrincipal(usuario);
         String newRefresh = refreshTokenService.rotar(refreshToken, usuario);
-        String access = jwtService.generarAccessToken(username, roles);
+        String access = jwtService.generarAccessToken(username, roles, empresaActualId);
         return new TokenRespuesta(access, newRefresh, username, roles);
+    }
+
+    private Long obtenerEmpresaPrincipal(UsuarioJpa usuario) {
+        if (usuario == null) return null;
+        return usuarioEmpresaRepository.findPrincipalByUsuarioId(usuario.getId())
+                .map(ue -> ue.getEmpresa().getId())
+                .orElse(usuario.getEmpresa() != null ? usuario.getEmpresa().getId() : null);
+    }
+
+    public String obtenerRefreshTokenActual(Long usuarioId) {
+        return refreshTokenService.obtenerRefreshTokenActual(usuarioId);
     }
 
     public void logout(String refreshToken, String username) {
@@ -164,11 +182,32 @@ public class AuthService {
                 .map(r -> r.getCode())
                 .toList();
 
+        List<UsuarioEmpresaJpa> usuarioEmpresas = usuarioEmpresaRepository.findByUsuarioId(usuario.getId());
+
+        List<PerfilUsuarioDto.EmpresaAccesoDto> empresasDto = usuarioEmpresas.stream()
+                .map(ue -> new PerfilUsuarioDto.EmpresaAccesoDto(
+                        ue.getEmpresa().getId(),
+                        ue.getEmpresa().getNit(),
+                        ue.getEmpresa().getRazonSocial(),
+                        ue.getRolEmpresa(),
+                        Boolean.TRUE.equals(ue.getEsPrincipal())
+                ))
+                .toList();
+
+        // Empresa principal (para compatibilidad hacia atrás)
         Long empresaId = usuario.getEmpresa() == null ? null : usuario.getEmpresa().getId();
         String empresaNit = usuario.getEmpresa() == null ? null : usuario.getEmpresa().getNit();
         String empresaRazonSocial = usuario.getEmpresa() == null ? null : usuario.getEmpresa().getRazonSocial();
 
+        // Empresa actual (por defecto la principal)
+        Long empresaActualId = usuarioEmpresas.stream()
+                .filter(ue -> Boolean.TRUE.equals(ue.getEsPrincipal()))
+                .map(ue -> ue.getEmpresa().getId())
+                .findFirst()
+                .orElse(empresaId);
+
         return new PerfilUsuarioDto(usuario.getId(), usuario.getUsername(), usuario.getNombre(),
-                usuario.getEmail(), roles, empresaId, empresaNit, empresaRazonSocial);
+                usuario.getEmail(), roles, empresaId, empresaNit, empresaRazonSocial,
+                empresasDto, empresaActualId);
     }
 }

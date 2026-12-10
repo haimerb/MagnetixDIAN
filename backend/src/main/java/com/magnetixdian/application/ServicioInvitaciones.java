@@ -13,6 +13,7 @@ import com.magnetixdian.interfaces.dto.AceptarInvitacionRequest;
 import com.magnetixdian.interfaces.dto.AceptarInvitacionResponse;
 import com.magnetixdian.interfaces.dto.InvitacionTenantRequest;
 import com.magnetixdian.interfaces.dto.InvitacionTenantResponse;
+import com.magnetixdian.interfaces.dto.InvitacionDto;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -23,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.security.SecureRandom;
 import java.time.OffsetDateTime;
 import java.util.Base64;
+import java.util.List;
 import java.util.Set;
 
 @Service
@@ -166,6 +168,94 @@ public class ServicioInvitaciones {
                 "usuario", usuario.getId(), "Rol " + datos.rol());
         return new AceptarInvitacionResponse(empresa.getId(), usuario.getId(), usuario.getUsername(),
                 datos.rol(), "Invitación aceptada.");
+    }
+
+    @Transactional(readOnly = true)
+    public List<InvitacionDto> listarInvitaciones(Long empresaId) {
+        return jdbc.query(
+                "SELECT id, token_hash, email, rol, estado, created_at, actualizado_en, expira_en "
+                        + "FROM invitacion_tenant WHERE empresa_id = ? ORDER BY created_at DESC",
+                (rs, rowNum) -> new InvitacionDto(
+                        rs.getLong("id"),
+                        rs.getString("token_hash"),
+                        rs.getString("email"),
+                        rs.getString("rol"),
+                        rs.getString("estado"),
+                        rs.getObject("created_at", OffsetDateTime.class),
+                        rs.getObject("actualizado_en", OffsetDateTime.class),
+                        rs.getObject("expira_en", OffsetDateTime.class)),
+                empresaId);
+    }
+
+    @Transactional
+    public void reenviarInvitacion(Long empresaId, Long invitacionId) {
+        InvitacionDto invitacion = jdbc.queryForObject(
+                "SELECT id, token_hash, email, rol, empresa_id FROM invitacion_tenant WHERE id = ? AND empresa_id = ?",
+                (rs, rowNum) -> new InvitacionDto(
+                        rs.getLong("id"),
+                        rs.getString("token_hash"),
+                        rs.getString("email"),
+                        rs.getString("rol"),
+                        null, null, null, null),
+                invitacionId, empresaId);
+        if (invitacion == null) {
+            throw new IllegalArgumentException("Invitación no encontrada.");
+        }
+        if (!"PENDING".equals(invitacion.estado())) {
+            throw new IllegalStateException("Solo se pueden reenviar invitaciones pendientes.");
+        }
+
+        String token = ServicioVerificacionEmail.generarToken();
+        OffsetDateTime expiraAt = OffsetDateTime.now().plusDays(DIAS_TOKEN);
+
+        // Actualizar token en password_reset_token
+        String nuevoHash = ServicioVerificacionEmail.hash(token);
+        jdbc.update("UPDATE password_reset_token SET token_hash = ?, expira_en = ?, usado_en = NULL "
+                        + "WHERE usuario_id = (SELECT usuario_id FROM password_reset_token WHERE token_hash = ?) "
+                        + "AND tipo = ?",
+                nuevoHash, expiraAt, invitacion.tokenHash(), PasswordResetTokenJpa.TIPO_INVITACION);
+
+        // Actualizar invitacion_tenant
+        jdbc.update("UPDATE invitacion_tenant SET token_hash = ?, expira_en = ?, actualizado_en = now() WHERE id = ?",
+                nuevoHash, expiraAt, invitacionId);
+
+        // Enviar email
+        notificador.enviarTexto(invitacion.email(), "Invitación a MagnetixDIAN (reenviada)",
+                "Hola,\n\n"
+                        + "Se ha reenviado tu invitación a MagnetixDIAN con el rol " + invitacion.rol() + ". "
+                        + "Define tu contraseña desde este enlace (vence en " + DIAS_TOKEN + " días):\n\n"
+                        + baseUrl() + "/activar?token=" + token + "\n\n"
+                        + "Si no esperaba esta invitación, ignore este mensaje.");
+
+        auditoria.registrarEnEmpresa(empresaId, AuditoriaService.usuarioActual(), "INVITACION_REENVIADA",
+                "invitacion", invitacionId, invitacion.email() + " · rol " + invitacion.rol());
+    }
+
+    @Transactional
+    public void cancelarInvitacion(Long empresaId, Long invitacionId) {
+        InvitacionDto invitacion = jdbc.queryForObject(
+                "SELECT id, email, rol FROM invitacion_tenant WHERE id = ? AND empresa_id = ?",
+                (rs, rowNum) -> new InvitacionDto(
+                        rs.getLong("id"), null, rs.getString("email"), rs.getString("rol"),
+                        null, null, null, null),
+                invitacionId, empresaId);
+        if (invitacion == null) {
+            throw new IllegalArgumentException("Invitación no encontrada.");
+        }
+        if (!"PENDING".equals(invitacion.estado())) {
+            throw new IllegalStateException("Solo se pueden cancelar invitaciones pendientes.");
+        }
+
+        jdbc.update("UPDATE invitacion_tenant SET estado = 'CANCELLED', actualizado_en = now() WHERE id = ?",
+                invitacionId);
+
+        // Revocar token en password_reset_token
+        jdbc.update("UPDATE password_reset_token SET revocado = true WHERE token_hash = ? "
+                        + "AND tipo = ? AND revocado = false",
+                invitacion.tokenHash(), PasswordResetTokenJpa.TIPO_INVITACION);
+
+        auditoria.registrarEnEmpresa(empresaId, AuditoriaService.usuarioActual(), "INVITACION_CANCELADA",
+                "invitacion", invitacionId, invitacion.email() + " · rol " + invitacion.rol());
     }
 
     private EstadoTenant estadoTenant(Long empresaId) {

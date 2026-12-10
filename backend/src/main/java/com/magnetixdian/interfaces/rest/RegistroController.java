@@ -5,6 +5,7 @@ import com.magnetixdian.application.ServicioRegistro;
 import com.magnetixdian.application.ServicioVerificacionEmail;
 import com.magnetixdian.interfaces.dto.AceptarInvitacionRequest;
 import com.magnetixdian.interfaces.dto.AceptarInvitacionResponse;
+import com.magnetixdian.interfaces.dto.InvitacionDto;
 import com.magnetixdian.interfaces.dto.InvitacionTenantRequest;
 import com.magnetixdian.interfaces.dto.InvitacionTenantResponse;
 import com.magnetixdian.interfaces.dto.ReenviarVerificacionRequest;
@@ -22,12 +23,15 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 import org.springframework.web.cors.CorsConfigurationSource;
 
 @RestController
@@ -90,5 +94,32 @@ public class RegistroController {
     public ResponseEntity<AceptarInvitacionResponse> aceptar(
             @Valid @RequestBody AceptarInvitacionRequest request) {
         return ResponseEntity.ok(invitaciones.aceptar(request));
+    }
+
+    @GetMapping("/api/empresas/{empresaId}/invitaciones")
+    public ResponseEntity<List<InvitacionDto>> listarInvitaciones(
+            @PathVariable Long empresaId, Authentication authentication) {
+        autorizacion.verificar(empresaId, authentication);
+        return ResponseEntity.ok(invitaciones.listarInvitaciones(empresaId));
+    }
+
+    @PostMapping("/api/empresas/{empresaId}/invitaciones/{id}/reenviar")
+    public ResponseEntity<Void> reenviarInvitacion(
+            @PathVariable Long empresaId,
+            @PathVariable Long id,
+            Authentication authentication) {
+        autorizacion.verificar(empresaId, authentication);
+        invitaciones.reenviarInvitacion(empresaId, id);
+        return ResponseEntity.ok().build();
+    }
+
+    @DeleteMapping("/api/empresas/{empresaId}/invitaciones/{id}")
+    public ResponseEntity<Void> cancelarInvitacion(
+            @PathVariable Long empresaId,
+            @PathVariable Long id,
+            Authentication authentication) {
+        autorizacion.verificar(empresaId, authentication);
+        invitaciones.cancelarInvitacion(empresaId, id);
+        return ResponseEntity.noContent().build();
     }
 }

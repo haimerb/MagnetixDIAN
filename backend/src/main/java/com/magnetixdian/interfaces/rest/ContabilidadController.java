@@ -10,6 +10,7 @@ import com.magnetixdian.application.ServicioPeriodos;
 import com.magnetixdian.application.ServicioPlanCuentas;
 import com.magnetixdian.application.ServicioReportesContables;
 import com.magnetixdian.application.ServicioTerceros;
+import com.magnetixdian.infrastructure.persistence.ConciliacionTesoreriaJpa;
 import com.magnetixdian.interfaces.dto.AsientoContableDto;
 import com.magnetixdian.interfaces.dto.AsientoPendienteDto;
 import com.magnetixdian.interfaces.dto.BalanceComprobacionDto;
@@ -22,6 +23,7 @@ import com.magnetixdian.interfaces.dto.PaginaDto;
 import com.magnetixdian.interfaces.dto.PeriodoContableDto;
 import com.magnetixdian.interfaces.dto.RegimenContableDto;
 import com.magnetixdian.interfaces.dto.ResultadoConciliacionDto;
+import com.magnetixdian.interfaces.dto.GuardarConciliacionTesoreriaRequest;
 import com.magnetixdian.interfaces.dto.ResultadoConciliacionTesoreriaDto;
 import com.magnetixdian.interfaces.dto.ResumenContableDto;
 import com.magnetixdian.interfaces.dto.SolicitudAsientoDto;
@@ -503,6 +505,17 @@ public class ContabilidadController {
         autorizacion.verificar(empresaId, authentication);
         return ResponseEntity.ok(servicioConciliacion.conciliarTesoreria(
                 empresaId, solicitud.movimientosBanco()));
+    }
+
+    @PostMapping("/conciliacion/tesoreria/guardar")
+    public ResponseEntity<ConciliacionTesoreriaJpa> guardarConciliacionTesoreria(
+            @PathVariable Long empresaId,
+            @RequestBody GuardarConciliacionTesoreriaRequest solicitud,
+            Authentication authentication) {
+        autorizacion.verificar(empresaId, authentication);
+        ConciliacionTesoreriaJpa guardada = servicioConciliacion.guardarConciliacionTesoreria(
+                empresaId, solicitud.resultado(), solicitud.movimientosBanco());
+        return ResponseEntity.ok(guardada);
     }
 
     @GetMapping("/reportes/resumen-cuentas")
