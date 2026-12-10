@@ -29,6 +29,7 @@ import MigasPan from './MigasPan'
 import NavegacionLateral from './NavegacionLateral'
 import PaletaComandos from './PaletaComandos'
 import SelectorEmpresaPeriodo from './SelectorEmpresaPeriodo'
+import OfflineIndicator from './OfflineIndicator'
 
 const ANCHO_EXPANDIDO = 264
 const ANCHO_COLAPSADO = 80
@@ -163,6 +164,8 @@ export default function AppLayout() {
           </IconButton>
 
           <SelectorEmpresaPeriodo />
+
+          <OfflineIndicator />
 
           <Tooltip title={mode === 'dark' ? 'Tema claro' : 'Tema oscuro'}>
             <IconButton

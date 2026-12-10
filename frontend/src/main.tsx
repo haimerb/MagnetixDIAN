@@ -13,6 +13,7 @@ import App from './App'
 import ErrorBoundary from './components/ErrorBoundary'
 import { NotificacionesProvider } from './features/notificaciones/NotificacionesProvider'
 import ThemeModeProvider from './theme/ThemeModeProvider'
+import { PwaProvider } from './features/pwa/PwaProvider'
 
 const sentryDsn = import.meta.env.VITE_SENTRY_DSN as string | undefined
 if (sentryDsn) {
@@ -38,7 +39,9 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <ThemeModeProvider>
       <ErrorBoundary>
         <NotificacionesProvider>
-          <App />
+          <PwaProvider>
+            <App />
+          </PwaProvider>
         </NotificacionesProvider>
       </ErrorBoundary>
     </ThemeModeProvider>
