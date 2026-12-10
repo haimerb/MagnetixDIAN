@@ -32,11 +32,32 @@ public class TenantAccessFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
         if (enabled) {
-            Matcher ruta = RUTA_EMPRESA.matcher(request.getRequestURI());
-            if (ruta.find()) {
+            Long empresaId = null;
+
+            // 1. Primero intentar obtener del atributo de petición (JWT claim)
+            Object attrEmpresaId = request.getAttribute(JwtAuthFilter.EMPRESA_ACTUAL_ATTR);
+            if (attrEmpresaId instanceof Long) {
+                empresaId = (Long) attrEmpresaId;
+            } else if (attrEmpresaId instanceof String) {
                 try {
-                    autorizacion.verificar(Long.valueOf(ruta.group(1)),
-                            SecurityContextHolder.getContext().getAuthentication());
+                    empresaId = Long.valueOf((String) attrEmpresaId);
+                } catch (NumberFormatException ignored) {}
+            }
+
+            // 2. Si no hay en JWT, intentar extraer de la URL
+            if (empresaId == null) {
+                Matcher ruta = RUTA_EMPRESA.matcher(request.getRequestURI());
+                if (ruta.find()) {
+                    try {
+                        empresaId = Long.valueOf(ruta.group(1));
+                    } catch (NumberFormatException ignored) {}
+                }
+            }
+
+            // 3. Si tenemos empresaId, verificar autorización
+            if (empresaId != null) {
+                try {
+                    autorizacion.verificar(empresaId, SecurityContextHolder.getContext().getAuthentication());
                 } catch (AccessDeniedException ex) {
                     response.sendError(HttpServletResponse.SC_FORBIDDEN, "Acceso denegado");
                     return;
