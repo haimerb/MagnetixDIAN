@@ -1,6 +1,7 @@
 package com.magnetixdian.interfaces.dto;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 public record AnalyticsKpiDto(
         String id,
@@ -9,5 +10,7 @@ public record AnalyticsKpiDto(
         String unidad,
         String icono,
         String color,
-        String subtitulo
+        String subtitulo,
+        String drillDownId,
+        List<AnalyticsKpiDto> children
 ) {}
