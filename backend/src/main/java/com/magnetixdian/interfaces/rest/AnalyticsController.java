@@ -7,6 +7,10 @@ import com.magnetixdian.interfaces.dto.AnalyticsWidgetDto;
 import com.magnetixdian.interfaces.dto.DashboardConfigDto;
 import com.magnetixdian.interfaces.dto.ReporteProgramadoDto;
 import com.magnetixdian.interfaces.dto.ReporteProgramadoRequestDto;
+import com.magnetixdian.interfaces.dto.AnalyticsDrillDownDto;
+import com.magnetixdian.interfaces.dto.AnalyticsComparativoDto;
+import com.magnetixdian.interfaces.dto.AnalyticsAlertaDto;
+import com.magnetixdian.interfaces.dto.AnalyticsAlertaRequestDto;
 import com.magnetixdian.security.AutorizacionEmpresa;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpHeaders;
@@ -133,5 +137,60 @@ public class AnalyticsController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
                 .contentType(MediaType.parseMediaType(contentType))
                 .body(new ByteArrayResource(archivo));
+    }
+
+    @GetMapping("/comparativo")
+    public ResponseEntity<AnalyticsComparativoDto> obtenerComparativo(@PathVariable Long empresaId,
+                                                                       Authentication authentication,
+                                                                       @RequestParam String metricaId,
+                                                                       @RequestParam LocalDate fechaDesdeActual,
+                                                                       @RequestParam LocalDate fechaHastaActual,
+                                                                       @RequestParam LocalDate fechaDesdeAnterior,
+                                                                       @RequestParam LocalDate fechaHastaAnterior) {
+        autorizacion.verificar(empresaId, authentication);
+        return ResponseEntity.ok(analytics.obtenerComparativo(empresaId, metricaId, fechaDesdeActual, fechaHastaActual, fechaDesdeAnterior, fechaHastaAnterior));
+    }
+
+    @GetMapping("/drilldown")
+    public ResponseEntity<AnalyticsDrillDownDto> obtenerDrillDown(@PathVariable Long empresaId,
+                                                                   Authentication authentication,
+                                                                   @RequestParam String kpiId,
+                                                                   @RequestParam LocalDate fechaDesde,
+                                                                   @RequestParam LocalDate fechaHasta) {
+        autorizacion.verificar(empresaId, authentication);
+        return ResponseEntity.ok(analytics.obtenerDrillDown(empresaId, kpiId, fechaDesde, fechaHasta));
+    }
+
+    @GetMapping("/alertas")
+    public ResponseEntity<List<AnalyticsAlertaDto>> listarAlertas(@PathVariable Long empresaId, Authentication authentication) {
+        autorizacion.verificar(empresaId, authentication);
+        return ResponseEntity.ok(analytics.obtenerAlertas(empresaId));
+    }
+
+    @PostMapping("/alertas")
+    public ResponseEntity<AnalyticsAlertaDto> crearAlerta(@PathVariable Long empresaId,
+                                                          Authentication authentication,
+                                                          @RequestBody AnalyticsAlertaRequestDto request) {
+        autorizacion.verificar(empresaId, authentication);
+        return ResponseEntity.ok(analytics.crearAlerta(empresaId, request));
+    }
+
+    @DeleteMapping("/alertas/{alertaId}")
+    public ResponseEntity<Void> eliminarAlerta(@PathVariable Long empresaId,
+                                               Authentication authentication,
+                                               @PathVariable Long alertaId) {
+        autorizacion.verificar(empresaId, authentication);
+        analytics.eliminarAlerta(alertaId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/alertas/{alertaId}/toggle")
+    public ResponseEntity<Void> toggleAlerta(@PathVariable Long empresaId,
+                                             Authentication authentication,
+                                             @PathVariable Long alertaId,
+                                             @RequestParam boolean activa) {
+        autorizacion.verificar(empresaId, authentication);
+        analytics.toggleAlerta(alertaId, activa);
+        return ResponseEntity.noContent().build();
     }
 }
