@@ -321,4 +321,34 @@ public class ErpController {
         autorizacion.verificar(empresaId, auth);
         return ResponseEntity.ok(ventas.cambiarEstadoCotizacion(empresaId, cotizacionId, estado));
     }
+    // ===== BODEGAS =====
+    @PostMapping("/inventario/bodegas")
+    public ResponseEntity<BodegaDto> crearBodega(@PathVariable Long empresaId, @RequestBody BodegaRequestDto request, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(inventario.crearBodega(empresaId, request));
+    }
+
+    @GetMapping("/inventario/bodegas")
+    public ResponseEntity<List<BodegaDto>> listarBodegas(@PathVariable Long empresaId, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(inventario.listarBodegas(empresaId));
+    }
+
+    @GetMapping("/inventario/bodegas/activas")
+    public ResponseEntity<List<BodegaDto>> listarBodegasActivas(@PathVariable Long empresaId, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(inventario.listarBodegasActivas(empresaId));
+    }
+
+    @PutMapping("/inventario/bodegas/{bodegaId}")
+    public ResponseEntity<BodegaDto> actualizarBodega(@PathVariable Long empresaId, @PathVariable Long bodegaId, @RequestBody BodegaRequestDto request, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(inventario.actualizarBodega(empresaId, bodegaId, request));
+    }
+
+    @PutMapping("/inventario/bodegas/{bodegaId}/estado")
+    public ResponseEntity<BodegaDto> cambiarEstadoBodega(@PathVariable Long empresaId, @PathVariable Long bodegaId, @RequestParam Boolean activa, Authentication auth) {
+        autorizacion.verificar(empresaId, auth);
+        return ResponseEntity.ok(inventario.cambiarEstadoBodega(empresaId, bodegaId, activa));
+    }
 }
