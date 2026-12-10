@@ -37,6 +37,7 @@ CREATE TABLE erp_inventario_minimo (
     punto_reorden NUMERIC(18,4),
     proveedor_preferido_id VARCHAR(80),
     dias_entrega INTEGER,
+    estado VARCHAR(20) NOT NULL DEFAULT 'ACTIVO',
     activo BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
