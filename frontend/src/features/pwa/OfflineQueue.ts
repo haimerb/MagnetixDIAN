@@ -13,19 +13,32 @@ interface QueuedRequest {
 const MAX_RETRIES = 3
 const MAX_QUEUE_SIZE = 100
 
+const MEMORY_QUEUE: QueuedRequest[] = []
+
 async function getQueue(): Promise<QueuedRequest[]> {
-  const db = await getDB()
-  return db.getAllFromIndex('queuedRequests', 'by-timestamp')
+  try {
+    const db = await getDB()
+    return db.getAllFromIndex('queuedRequests', 'by-timestamp')
+  } catch {
+    return [...MEMORY_QUEUE].sort((a, b) => a.timestamp - b.timestamp)
+  }
 }
 
 async function saveQueue(queue: QueuedRequest[]) {
-  const db = await getDB()
-  const tx = db.transaction('queuedRequests', 'readwrite')
-  await Promise.all([
-    tx.store.clear(),
-    ...queue.map((req) => tx.store.put(req)),
-    tx.done,
-  ])
+  try {
+    const db = await getDB()
+    const tx = db.transaction('queuedRequests', 'readwrite')
+    await Promise.all([
+      tx.store.clear(),
+      ...queue.map((req) => tx.store.put(req)),
+      tx.done,
+    ])
+    MEMORY_QUEUE.length = 0
+    MEMORY_QUEUE.push(...queue)
+  } catch {
+    MEMORY_QUEUE.length = 0
+    MEMORY_QUEUE.push(...queue)
+  }
 }
 
 export async function enqueueRequest(
@@ -102,8 +115,13 @@ export async function getPendingCount(): Promise<number> {
 }
 
 export async function clearQueue() {
-  const db = await getDB()
-  await db.clear('queuedRequests')
+  try {
+    const db = await getDB()
+    await db.clear('queuedRequests')
+  } catch {
+    // Ignore if IndexedDB not available
+  }
+  MEMORY_QUEUE.length = 0
 }
 
 export async function getQueuedRequests(): Promise<QueuedRequest[]> {
@@ -111,36 +129,52 @@ export async function getQueuedRequests(): Promise<QueuedRequest[]> {
 }
 
 export async function cacheOfflineForm(formId: string, formType: string, data: unknown) {
-  const db = await getDB()
-  await db.put('offlineForms', {
-    formId,
-    formType,
-    data,
-    timestamp: Date.now(),
-    synced: 'false',
-  })
+  try {
+    const db = await getDB()
+    await db.put('offlineForms', {
+      formId,
+      formType,
+      data,
+      timestamp: Date.now(),
+      synced: 'false',
+    })
+  } catch {
+    // Ignore if IndexedDB not available
+  }
 }
 
 export async function getOfflineForms(formType?: string) {
-  const db = await getDB()
-  if (formType) {
-    return db.getAllFromIndex('offlineForms', 'by-type', formType)
+  try {
+    const db = await getDB()
+    if (formType) {
+      return db.getAllFromIndex('offlineForms', 'by-type', formType)
+    }
+    return db.getAll('offlineForms')
+  } catch {
+    return []
   }
-  return db.getAll('offlineForms')
 }
 
 export async function markFormSynced(formId: string) {
-  const db = await getDB()
-  const form = await db.get('offlineForms', formId)
-  if (form) {
-    form.synced = 'true'
-    await db.put('offlineForms', form)
+  try {
+    const db = await getDB()
+    const form = await db.get('offlineForms', formId)
+    if (form) {
+      form.synced = 'true'
+      await db.put('offlineForms', form)
+    }
+  } catch {
+    // Ignore if IndexedDB not available
   }
 }
 
 export async function getUnsyncedForms() {
-  const db = await getDB()
-  return db.getAllFromIndex('offlineForms', 'by-synced', 'false')
+  try {
+    const db = await getDB()
+    return db.getAllFromIndex('offlineForms', 'by-synced', 'false')
+  } catch {
+    return []
+  }
 }
 
 if ('serviceWorker' in navigator) {

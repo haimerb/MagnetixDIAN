@@ -44,8 +44,20 @@ interface OfflineQueueDB extends DBSchema {
 
 let dbInstance: IDBPDatabase<OfflineQueueDB> | null = null
 
+function isIndexedDBAvailable(): boolean {
+  try {
+    return typeof window !== 'undefined' && 'indexedDB' in window && window.indexedDB !== null
+  } catch {
+    return false
+  }
+}
+
 export async function getDB(): Promise<IDBPDatabase<OfflineQueueDB>> {
   if (dbInstance) return dbInstance
+
+  if (!isIndexedDBAvailable()) {
+    throw new Error('IndexedDB not available in this environment')
+  }
 
   dbInstance = await openDB<OfflineQueueDB>('magnetixdian-offline', 1, {
     upgrade(db) {
@@ -64,6 +76,7 @@ export async function getDB(): Promise<IDBPDatabase<OfflineQueueDB>> {
 }
 
 export async function clearAllData() {
+  if (!isIndexedDBAvailable()) return
   const db = await getDB()
   await Promise.all([
     db.clear('queuedRequests'),
