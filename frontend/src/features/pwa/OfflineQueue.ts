@@ -1,3 +1,5 @@
+import { getDB } from './indexedDB'
+
 interface QueuedRequest {
   id: string
   url: string
@@ -8,32 +10,33 @@ interface QueuedRequest {
   retries: number
 }
 
-const QUEUE_KEY = 'magnetixdian_offline_queue'
 const MAX_RETRIES = 3
-const MAX_QUEUE_SIZE = 50
+const MAX_QUEUE_SIZE = 100
 
-function getQueue(): QueuedRequest[] {
-  try {
-    const stored = localStorage.getItem(QUEUE_KEY)
-    return stored ? JSON.parse(stored) : []
-  } catch {
-    return []
-  }
+async function getQueue(): Promise<QueuedRequest[]> {
+  const db = await getDB()
+  return db.getAllFromIndex('queuedRequests', 'by-timestamp')
 }
 
-function saveQueue(queue: QueuedRequest[]) {
-  localStorage.setItem(QUEUE_KEY, JSON.stringify(queue))
+async function saveQueue(queue: QueuedRequest[]) {
+  const db = await getDB()
+  const tx = db.transaction('queuedRequests', 'readwrite')
+  await Promise.all([
+    tx.store.clear(),
+    ...queue.map((req) => tx.store.put(req)),
+    tx.done,
+  ])
 }
 
-export function enqueueRequest(
+export async function enqueueRequest(
   url: string,
   method: string,
   headers: Record<string, string>,
   body?: unknown
-): string {
-  const queue = getQueue()
+): Promise<string> {
+  const queue = await getQueue()
   if (queue.length >= MAX_QUEUE_SIZE) {
-    queue.shift()
+    await saveQueue(queue.slice(1))
   }
 
   const request: QueuedRequest = {
@@ -46,8 +49,8 @@ export function enqueueRequest(
     retries: 0,
   }
 
-  queue.push(request)
-  saveQueue(queue)
+  const updatedQueue = [...queue, request]
+  await saveQueue(updatedQueue)
 
   if ('serviceWorker' in navigator && 'sync' in window.ServiceWorkerRegistration.prototype) {
     navigator.serviceWorker.ready.then((reg) => {
@@ -59,7 +62,7 @@ export function enqueueRequest(
 }
 
 export async function processOfflineQueue(): Promise<number> {
-  const queue = getQueue()
+  const queue = await getQueue()
   if (queue.length === 0) return 0
 
   let processed = 0
@@ -89,20 +92,55 @@ export async function processOfflineQueue(): Promise<number> {
     }
   }
 
-  saveQueue(remaining)
+  await saveQueue(remaining)
   return processed
 }
 
-export function getPendingCount(): number {
-  return getQueue().length
+export async function getPendingCount(): Promise<number> {
+  const queue = await getQueue()
+  return queue.length
 }
 
-export function clearQueue() {
-  localStorage.removeItem(QUEUE_KEY)
+export async function clearQueue() {
+  const db = await getDB()
+  await db.clear('queuedRequests')
 }
 
-export function getQueuedRequests(): QueuedRequest[] {
+export async function getQueuedRequests(): Promise<QueuedRequest[]> {
   return getQueue()
+}
+
+export async function cacheOfflineForm(formId: string, formType: string, data: unknown) {
+  const db = await getDB()
+  await db.put('offlineForms', {
+    formId,
+    formType,
+    data,
+    timestamp: Date.now(),
+    synced: 'false',
+  })
+}
+
+export async function getOfflineForms(formType?: string) {
+  const db = await getDB()
+  if (formType) {
+    return db.getAllFromIndex('offlineForms', 'by-type', formType)
+  }
+  return db.getAll('offlineForms')
+}
+
+export async function markFormSynced(formId: string) {
+  const db = await getDB()
+  const form = await db.get('offlineForms', formId)
+  if (form) {
+    form.synced = 'true'
+    await db.put('offlineForms', form)
+  }
+}
+
+export async function getUnsyncedForms() {
+  const db = await getDB()
+  return db.getAllFromIndex('offlineForms', 'by-synced', 'false')
 }
 
 if ('serviceWorker' in navigator) {
