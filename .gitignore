@@ -36,3 +36,4 @@ docs/features/
 # Artefactos de prueba generados
 *.pdf
 backend/.metadata/
+.opencode/
