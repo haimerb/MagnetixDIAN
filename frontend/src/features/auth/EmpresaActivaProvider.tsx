@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { listarMisEmpresas, listarPeriodosContables } from '../../api/client'
+import { listarMisEmpresas, listarPeriodosContables, EVENTO_SESION } from '../../api/client'
 import type { PeriodoContable } from '../../api/client'
 import { EmpresaActivaContext } from './EmpresaActivaContext'
 import type { EmpresaOpcion } from './EmpresaActivaContext'
@@ -34,6 +34,32 @@ export function EmpresaActivaProvider({ children }: { children: ReactNode }) {
   const [periodoId, setPeriodoId] = useState<number | null>(null)
   const [cargandoPeriodos, setCargandoPeriodos] = useState(false)
 
+  // Track if we're in the middle of a token refresh to avoid re-fetching
+  const isRefreshingRef = useRef(false)
+  const empresasLoadedRef = useRef(false)
+
+  // Listen for session events (logout, token refresh)
+  useEffect(() => {
+    const handleSesion = (e: CustomEvent) => {
+      const detail = e.detail
+      if (detail?.type === 'logout') {
+        isRefreshingRef.current = true
+        setEmpresas([])
+        setEmpresaId(null)
+        empresasLoadedRef.current = false
+        setCargando(true)
+        // Reset after a short delay to allow new session to load
+        setTimeout(() => {
+          isRefreshingRef.current = false
+          empresasLoadedRef.current = false
+        }, 500)
+      }
+    }
+
+    window.addEventListener(EVENTO_SESION, handleSesion as EventListener)
+    return () => window.removeEventListener(EVENTO_SESION, handleSesion as EventListener)
+  }, [])
+
   useEffect(() => {
     let activo = true
 
@@ -41,9 +67,21 @@ export function EmpresaActivaProvider({ children }: { children: ReactNode }) {
       setEmpresas([])
       setEmpresaId(null)
       setCargando(false)
+      empresasLoadedRef.current = false
       return () => {
         activo = false
       }
+    }
+
+    // Skip if we're in the middle of a token refresh
+    if (isRefreshingRef.current) {
+      return () => { activo = false }
+    }
+
+    // Skip if already loaded and session hasn't really changed
+    if (empresasLoadedRef.current && empresas.length > 0 && empresaId) {
+      setCargando(false)
+      return () => { activo = false }
     }
 
     setCargando(true)
@@ -60,6 +98,7 @@ export function EmpresaActivaProvider({ children }: { children: ReactNode }) {
             null
           )
         })
+        empresasLoadedRef.current = true
       })
       .catch(() => {
         if (!activo) return
@@ -88,6 +127,7 @@ export function EmpresaActivaProvider({ children }: { children: ReactNode }) {
           setEmpresas([])
           setEmpresaId(null)
         }
+        empresasLoadedRef.current = true
       })
       .finally(() => {
         if (activo) setCargando(false)
@@ -96,7 +136,7 @@ export function EmpresaActivaProvider({ children }: { children: ReactNode }) {
     return () => {
       activo = false
     }
-  }, [sesion])
+  }, [sesion, empresaId, empresas.length])
 
   useEffect(() => {
     let activo = true
