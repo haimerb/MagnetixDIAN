@@ -15,6 +15,8 @@ export interface PwaState {
   updateAvailable: boolean
   notificationPermission: NotificationPermission
   installing: boolean
+  pushSupported: boolean
+  pushSubscribed: boolean
 }
 
 export interface PwaActions {
@@ -22,6 +24,21 @@ export interface PwaActions {
   update: () => void
   requestNotificationPermission: () => Promise<NotificationPermission>
   showNotification: (title: string, options?: NotificationOptions) => void
+  subscribePush: () => Promise<void>
+  unsubscribePush: () => Promise<void>
+}
+
+const VAPID_PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY
+
+function urlBase64ToUint8Array(base64String: string): Uint8Array {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4)
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/')
+  const rawData = window.atob(base64)
+  const outputArray = new Uint8Array(rawData.length)
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i)
+  }
+  return outputArray
 }
 
 export function PwaProvider({ children }: { children: ReactNode }) {
@@ -31,6 +48,8 @@ export function PwaProvider({ children }: { children: ReactNode }) {
     updateAvailable: false,
     notificationPermission: typeof Notification !== 'undefined' ? Notification.permission : 'default',
     installing: false,
+    pushSupported: typeof navigator !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window,
+    pushSubscribed: false,
   })
 
   const deferredPromptRef = useRef<BeforeInstallPromptEvent | null>(null)
@@ -43,12 +62,23 @@ export function PwaProvider({ children }: { children: ReactNode }) {
       setState((prev) => ({ ...prev, updateAvailable: false }))
     },
     onRegisteredSW() {
-      // SW registered successfully
+      checkPushSubscription()
     },
     onRegisterError(error) {
       console.error('SW registration error:', error)
     },
   })
+
+  async function checkPushSubscription() {
+    if (!state.pushSupported) return
+    try {
+      const registration = await navigator.serviceWorker.ready
+      const subscription = await registration.pushManager.getSubscription()
+      setState((prev) => ({ ...prev, pushSubscribed: !!subscription }))
+    } catch {
+      // ignore
+    }
+  }
 
   const install = useCallback(async () => {
     const deferredPrompt = deferredPromptRef.current
@@ -87,6 +117,44 @@ export function PwaProvider({ children }: { children: ReactNode }) {
     })
   }, [state.notificationPermission])
 
+  const subscribePush = useCallback(async () => {
+    if (!state.pushSupported || !VAPID_PUBLIC_KEY) return
+    try {
+      const registration = await navigator.serviceWorker.ready
+      const subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+      })
+      await fetch('/api/push/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(subscription.toJSON()),
+      })
+      setState((prev) => ({ ...prev, pushSubscribed: true }))
+    } catch (error) {
+      console.error('Push subscription failed:', error)
+    }
+  }, [state.pushSupported])
+
+  const unsubscribePush = useCallback(async () => {
+    if (!state.pushSupported) return
+    try {
+      const registration = await navigator.serviceWorker.ready
+      const subscription = await registration.pushManager.getSubscription()
+      if (subscription) {
+        await subscription.unsubscribe()
+        await fetch('/api/push/unsubscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ endpoint: subscription.endpoint }),
+        })
+        setState((prev) => ({ ...prev, pushSubscribed: false }))
+      }
+    } catch (error) {
+      console.error('Push unsubscription failed:', error)
+    }
+  }, [state.pushSupported])
+
   useEffect(() => {
     const handleOnline = () => setState((prev) => ({ ...prev, online: true }))
     const handleOffline = () => setState((prev) => ({ ...prev, online: false }))
@@ -113,7 +181,7 @@ export function PwaProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const value: PwaContextValue = { state, actions: { install, update, requestNotificationPermission, showNotification } }
+  const value: PwaContextValue = { state, actions: { install, update, requestNotificationPermission, showNotification, subscribePush, unsubscribePush } }
 
   return <PwaContext.Provider value={value}>{children}</PwaContext.Provider>
 }

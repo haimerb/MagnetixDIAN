@@ -1,35 +1,37 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { getPendingCount, processOfflineQueue } from './OfflineQueue'
 
 export function useOfflineIndicator() {
   const [pendingCount, setPendingCount] = useState(0)
   const [processing, setProcessing] = useState(false)
 
+  const updateCount = useCallback(async () => {
+    setPendingCount(await getPendingCount())
+  }, [])
+
   useEffect(() => {
-    const updateCount = () => setPendingCount(getPendingCount())
     updateCount()
 
-    const handleOnline = () => {
+    const handleOnline = async () => {
       updateCount()
-      if (!processing && getPendingCount() > 0) {
+      if (!processing && (await getPendingCount()) > 0) {
         setProcessing(true)
-        processOfflineQueue().then(() => {
-          setProcessing(false)
-          updateCount()
-        })
+        await processOfflineQueue()
+        setProcessing(false)
+        updateCount()
       }
     }
 
     window.addEventListener('online', handleOnline)
     return () => window.removeEventListener('online', handleOnline)
-  }, [processing])
+  }, [processing, updateCount])
 
-  const retry = async () => {
+  const retry = useCallback(async () => {
     setProcessing(true)
     await processOfflineQueue()
     setProcessing(false)
-    setPendingCount(getPendingCount())
-  }
+    updateCount()
+  }, [updateCount])
 
   return { pendingCount, processing, retry }
 }

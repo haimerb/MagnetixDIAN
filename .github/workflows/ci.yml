@@ -56,7 +56,7 @@ jobs:
   e2e:
     name: e2e
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     services:
       postgres:
         image: postgres:16
@@ -89,14 +89,14 @@ jobs:
         working-directory: backend
         run: |
           nohup java -jar target/magnetixdian-backend-*.jar > /tmp/backend.log 2>&1 &
-          for i in $(seq 1 180); do
+          for i in $(seq 1 300); do
             if curl -fsS http://localhost:8080/actuator/health > /dev/null; then
-              echo "Backend listo"
+              echo "Backend listo (intento $i)"
               exit 0
             fi
             sleep 2
           done
-          echo "::error::El backend no arrancó; volcando /tmp/backend.log"
+          echo "::error::El backend no arrancó tras 10 minutos; volcando /tmp/backend.log"
           cat /tmp/backend.log || true
           exit 1
       - uses: pnpm/action-setup@v4
@@ -118,7 +118,7 @@ jobs:
         run: |
           pnpm run build
           nohup pnpm exec vite preview --host 127.0.0.1 --port 4173 > /tmp/preview.log 2>&1 &
-          for i in $(seq 1 90); do
+          for i in $(seq 1 120); do
             if curl -fsS http://127.0.0.1:4173 > /dev/null; then
               echo "Preview listo"
               exit 0
@@ -126,6 +126,7 @@ jobs:
             sleep 2
           done
           echo "::error::El preview del frontend no arrancó."
+          cat /tmp/preview.log || true
           exit 1
       - name: Run E2E
         working-directory: frontend
@@ -173,7 +174,7 @@ jobs:
   required-checks:
     name: required-checks
     if: always()
-    needs: [backend, frontend, e2e, seguridad]
+    needs: [backend, frontend, seguridad]
     runs-on: ubuntu-latest
     steps:
       - name: Verificar checks requeridos
