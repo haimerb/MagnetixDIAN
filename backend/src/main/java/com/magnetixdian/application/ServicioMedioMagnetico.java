@@ -178,7 +178,7 @@ public class ServicioMedioMagnetico {
                 op.getConcepto(), op.getValorPago(), op.getRetencionRenta(), op.getRetencionIva(),
                 op.getRetencionIca(), op.getRetencionTimbre(), op.getIvaPagado(),
                 op.getIvaDescontable(), op.getValorGasto(), op.getValorCosto(), op.getValorNc(),
-                op.isCuantiaMenor());
+                op.isCuantiaMenor(), op.getFechaPago());
     }
 
     public List<MedioMagneticoJpa> listarPorEmpresa(Long empresaId) {

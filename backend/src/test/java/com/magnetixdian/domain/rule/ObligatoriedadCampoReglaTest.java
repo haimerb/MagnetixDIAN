@@ -61,7 +61,7 @@ class ObligatoriedadCampoReglaTest {
 
     private OperacionDatos operacion(String tipo, String nit, String concepto, BigDecimal pago) {
         return new OperacionDatos(1, tipo, nit, 8, concepto, pago,
-                null, null, null, null, null, null, null, null, null, false);
+                null, null, null, null, null, null, null, null, null, false, null);
     }
 
     private ContextoValidacion contexto(OperacionDatos op) {

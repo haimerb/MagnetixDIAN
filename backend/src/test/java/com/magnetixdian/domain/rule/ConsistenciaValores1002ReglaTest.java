@@ -67,7 +67,7 @@ class ConsistenciaValores1002ReglaTest {
                                      String renta, String iva, String ica) {
         return new OperacionDatos(1, "NIT", "900123456", 8, "7001", decimal(movimiento),
                 decimal(renta), decimal(iva), decimal(ica), null,
-                null, null, null, null, decimal(notaCredito), false);
+                null, null, null, null, decimal(notaCredito), false, null);
     }
 
     private BigDecimal decimal(String valor) {

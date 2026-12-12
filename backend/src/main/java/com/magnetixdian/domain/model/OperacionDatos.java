@@ -1,6 +1,7 @@
 package com.magnetixdian.domain.model;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 /**
  * Registro de una operación del formato 1001 (pago/abono en cuenta + retenciones).
@@ -22,5 +23,6 @@ public record OperacionDatos(
         BigDecimal valorGasto,
         BigDecimal valorCosto,
         BigDecimal valorNc,
-        boolean cuantiaMenor
+        boolean cuantiaMenor,
+        LocalDate fechaPago
 ) {}

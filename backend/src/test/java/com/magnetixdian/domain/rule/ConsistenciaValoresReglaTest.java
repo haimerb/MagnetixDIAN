@@ -63,7 +63,7 @@ class ConsistenciaValoresReglaTest {
     private OperacionDatos operacion(BigDecimal pago, BigDecimal renta, BigDecimal iva, BigDecimal ica) {
         return new OperacionDatos(1, "NIT", "900123456", 8, "2012",
                 pago, renta, iva, ica, null,
-                null, null, null, null, null, false);
+                null, null, null, null, null, false, null);
     }
 
     private ContextoValidacion contexto(OperacionDatos op) {

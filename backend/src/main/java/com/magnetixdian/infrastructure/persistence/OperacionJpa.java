@@ -11,6 +11,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
 @Entity
@@ -72,6 +73,9 @@ public class OperacionJpa {
 
     @Column(name = "cuantia_menor", nullable = false)
     private boolean cuantiaMenor;
+
+    @Column(name = "fecha_pago")
+    private LocalDate fechaPago;
 
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
@@ -155,7 +159,15 @@ public class OperacionJpa {
         return cuantiaMenor;
     }
 
-    public void persistir(MedioMagneticoJpa medioMagnetico, com.magnetixdian.domain.model.OperacionDatos datos) {
+    public LocalDate getFechaPago() {
+        return fechaPago;
+    }
+
+    public void setFechaPago(LocalDate fechaPago) {
+        this.fechaPago = fechaPago;
+    }
+
+        public void persistir(MedioMagneticoJpa medioMagnetico, com.magnetixdian.domain.model.OperacionDatos datos) {
         this.medioMagnetico = medioMagnetico;
         this.linea = datos.linea();
         this.tipoDocumento = datos.tipoDocumento();
@@ -173,6 +185,7 @@ public class OperacionJpa {
         this.valorCosto = oCero(datos.valorCosto());
         this.valorNc = oCero(datos.valorNc());
         this.cuantiaMenor = datos.cuantiaMenor();
+        this.fechaPago = datos.fechaPago();
         this.createdAt = OffsetDateTime.now();
     }
 

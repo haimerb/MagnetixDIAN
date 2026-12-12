@@ -111,7 +111,7 @@ class ImportadorExcelTest {
             ejemplo.createCell(0).setCellValue("NIT");
             ejemplo.createCell(1).setCellValue("900123456");
             ejemplo.createCell(4).setCellValue(3000000.0);
-            ejemplo.createCell(14).setCellValue("EJEMPLO");
+            ejemplo.createCell(15).setCellValue("EJEMPLO");
 
             Row real = sheet.createRow(3);
             real.createCell(0).setCellValue("NIT");
