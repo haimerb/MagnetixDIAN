@@ -52,7 +52,7 @@ class ConceptoValidoReglaTest {
     private ContextoValidacion contexto(String concepto) {
         OperacionDatos op = new OperacionDatos(1, "NIT", "900123456", 8, concepto,
                 new BigDecimal("3000000"), null, null, null, null,
-                null, null, null, null, null, false);
+                null, null, null, null, null, false, null);
         return new ContextoValidacion(op, new BigDecimal("52374"), CATALOGO, null);
     }
 }

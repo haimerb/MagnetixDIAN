@@ -66,6 +66,6 @@ class NitDigitoVerificacionReglaTest {
     private OperacionDatos operacion(String nit, Integer dv) {
         return new OperacionDatos(1, "NIT", nit, dv, "2012",
                 new BigDecimal("3000000"), null, null, null, null,
-                null, null, null, null, null, false);
+                null, null, null, null, null, false, null);
     }
 }

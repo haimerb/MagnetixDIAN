@@ -24,7 +24,7 @@ class RuleEngineFormatoTest {
     private ContextoValidacion contexto(String formato) {
         OperacionDatos op = new OperacionDatos(1, "NIT", "900123456", 8, "7001",
                 new BigDecimal("500000"), null, null, null, null,
-                null, null, null, null, null, false);
+                null, null, null, null, null, false, null);
         return new ContextoValidacion(op, new BigDecimal("52374"), Map.of("7001", "x"), null, formato);
     }
 
@@ -38,7 +38,7 @@ class RuleEngineFormatoTest {
     @Test
     void formato1001EjecutaSusReglas() {
         OperacionDatos op = new OperacionDatos(1, "NIT", "900123456", 8, "7001",
-                null, null, null, null, null, null, null, null, null, null, false);
+                null, null, null, null, null, null, null, null, null, null, false, null);
         ContextoValidacion ctx = new ContextoValidacion(op, new BigDecimal("52374"), Map.of("7001", "x"), null, "1001");
         List<ResultadoRegla> r = engine.validar(ctx);
         assertTrue(r.stream().anyMatch(x -> "OBLIGATORIEDAD_CAMPO".equals(x.codigoRegla())));
@@ -49,7 +49,7 @@ class RuleEngineFormatoTest {
     void conceptoInvalidoIndicaElFormatoEnElMensaje() {
         OperacionDatos op = new OperacionDatos(1, "NIT", "900123456", 8, "9999",
                 new BigDecimal("500000"), null, null, null, null,
-                null, null, null, null, null, false);
+                null, null, null, null, null, false, null);
         ContextoValidacion ctx = new ContextoValidacion(op, new BigDecimal("52374"), Map.of(), null, "1002");
         List<ResultadoRegla> r = engine.validar(ctx);
         assertTrue(r.stream().anyMatch(x -> x.mensaje() != null && x.mensaje().contains("formato 1002")));
