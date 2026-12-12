@@ -2533,3 +2533,34 @@ export async function listarResumenTerceros(empresaId: number, anio?: number) {
   const { data } = await api.get<ResumenContableDto[]>(`/empresas/${empresaId}/contabilidad/resumen-terceros${sufijo}`)
   return data
 }
+
+export type RegimenContable = {
+  codigo: string
+  nombre: string
+  descripcion?: string | null
+}
+
+export type CentroCosto = {
+  id: number
+  empresaId: number
+  codigo: string
+  nombre: string
+  activo: boolean
+}
+
+export type TerceroContable = {
+  id: number
+  empresaId: number
+  tipoDocumento: string
+  numeroDocumento: string
+  nombre: string
+  activo: boolean
+}
+
+export type ResumenContableDto = {
+  cuenta: string
+  nombre: string
+  debe: number
+  haber: number
+  saldo: number
+}

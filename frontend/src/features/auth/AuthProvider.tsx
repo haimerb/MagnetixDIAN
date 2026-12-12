@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { api, clearTokens, EVENTO_SESION, saveTokens, session } from '../../api/client'
-import type { LoginResponse, PerfilUsuario, CambiarEmpresaResponse } from '../../api/client'
+import type { LoginResponse, PerfilUsuario } from '../../api/client'
 import { AuthContext } from './AuthContext'
 import type { Sesion } from './AuthContext'
 
@@ -12,8 +12,6 @@ function perfilSesion(p: PerfilUsuario): Sesion {
     empresaId: p.empresaId,
     empresaRazonSocial: p.empresaRazonSocial,
     empresaNit: p.empresaNit,
-    empresas: p.empresas ?? [],
-    empresaActualId: p.empresaActualId ?? p.empresaId,
   }
 }
 
@@ -68,7 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (username: string, password: string) => {
       const { data } = await api.post<LoginResponse>('/auth/login', { username, password })
       saveTokens(data.accessToken, data.refreshToken)
-      setSesion({ username: data.username, roles: data.roles, empresaId: null, empresas: [], empresaActualId: null })
+      setSesion({ username: data.username, roles: data.roles, empresaId: null })
       window.dispatchEvent(new CustomEvent(EVENTO_SESION))
       const perfil = await obtenerPerfil().catch(() => null)
       if (perfil) setSesion(perfil)
@@ -86,17 +84,5 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.dispatchEvent(new CustomEvent(EVENTO_SESION))
   }, [])
 
-  const cambiarEmpresa = useCallback(
-    async (empresaId: number) => {
-      const { data } = await api.post<CambiarEmpresaResponse>('/auth/empresas/cambiar', { empresaId })
-      saveTokens(data.accessToken, data.refreshToken)
-      setSesion((prev) => prev ? { ...prev, empresaId: data.empresaActualId, empresaActualId: data.empresaActualId } : null)
-      window.dispatchEvent(new CustomEvent(EVENTO_SESION))
-      const perfil = await obtenerPerfil().catch(() => null)
-      if (perfil) setSesion(perfil)
-    },
-    [obtenerPerfil],
-  )
-
-  return <AuthContext.Provider value={{ sesion, login, logout, cambiarEmpresa }}>{children}</AuthContext.Provider>
+  return <AuthContext.Provider value={{ sesion, login, logout }}>{children}</AuthContext.Provider>
 }
