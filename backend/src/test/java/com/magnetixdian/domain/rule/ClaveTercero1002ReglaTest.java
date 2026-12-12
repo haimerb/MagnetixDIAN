@@ -48,7 +48,7 @@ class ClaveTercero1002ReglaTest {
     private OperacionDatos operacion(String tipoDocumento, String numeroIdentificacion, Integer dv) {
         return new OperacionDatos(1, tipoDocumento, numeroIdentificacion, dv, "7001",
                 new BigDecimal("1000"), null, null, null, null,
-                null, null, null, null, null, false);
+                null, null, null, null, null, false, null);
     }
 
     private ContextoValidacion contexto(OperacionDatos op) {

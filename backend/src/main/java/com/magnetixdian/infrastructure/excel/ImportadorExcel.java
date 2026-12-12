@@ -3,6 +3,7 @@ package com.magnetixdian.infrastructure.excel;
 import com.magnetixdian.domain.model.OperacionDatos;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.ss.usermodel.DateUtil;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
@@ -12,6 +13,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -56,7 +59,8 @@ public class ImportadorExcel {
     private static final int COL_VALOR_GASTO    = 11;
     private static final int COL_VALOR_COSTO    = 12;
     private static final int COL_VALOR_NC       = 13;
-    private static final int COL_MARCA_EJEMPLO  = 14;
+    private static final int COL_FECHA_PAGO     = 14;
+    private static final int COL_MARCA_EJEMPLO  = 15;
 
     public List<OperacionDatos> importar(MultipartFile archivo) throws IOException {
         try (Workbook workbook = WorkbookFactory.create(archivo.getInputStream())) {
@@ -121,6 +125,7 @@ public class ImportadorExcel {
         if ((tipo == null || tipo.isBlank()) && (documento == null || documento.isBlank())) {
             return null;
         }
+        LocalDate fechaPago = fechaCelda(row, COL_FECHA_PAGO);
         return new OperacionDatos(
                 linea,
                 tipo,
@@ -137,7 +142,39 @@ public class ImportadorExcel {
                 numero(row, COL_VALOR_GASTO),
                 numero(row, COL_VALOR_COSTO),
                 numero(row, COL_VALOR_NC),
-                false);
+                false,
+                fechaPago);
+    }
+
+    private LocalDate fechaCelda(Row row, int col) {
+        Cell cell = row != null ? row.getCell(col) : null;
+        if (cell == null) {
+            return null;
+        }
+        try {
+            return switch (cell.getCellType()) {
+                case NUMERIC -> {
+                    if (org.apache.poi.ss.usermodel.DateUtil.isCellDateFormatted(cell)) {
+                        yield cell.getLocalDateTimeCellValue().toLocalDate();
+                    }
+                    yield null;
+                }
+                case STRING -> {
+                    String valor = cell.getStringCellValue().trim();
+                    if (valor.isBlank()) yield null;
+                    // Intentar formatos comunes: yyyy-MM-dd, dd/MM/yyyy, dd-MM-yyyy
+                    for (String fmt : java.util.List.of("yyyy-MM-dd", "dd/MM/yyyy", "dd-MM-yyyy")) {
+                        try {
+                            yield LocalDate.parse(valor, java.time.format.DateTimeFormatter.ofPattern(fmt));
+                        } catch (Exception ignored) {}
+                    }
+                    yield null;
+                }
+                default -> null;
+            };
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /**

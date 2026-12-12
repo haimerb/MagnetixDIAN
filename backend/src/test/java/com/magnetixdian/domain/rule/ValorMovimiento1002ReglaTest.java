@@ -46,7 +46,7 @@ class ValorMovimiento1002ReglaTest {
 
     private OperacionDatos operacion(BigDecimal movimiento, BigDecimal notaCredito) {
         return new OperacionDatos(1, "NIT", "900123456", 8, "7001", movimiento,
-                null, null, null, null, null, null, null, null, notaCredito, false);
+                null, null, null, null, null, null, null, null, notaCredito, false, null);
     }
 
     private ContextoValidacion contexto(OperacionDatos op) {

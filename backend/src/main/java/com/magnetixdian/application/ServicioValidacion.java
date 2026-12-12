@@ -49,7 +49,7 @@ public class ServicioValidacion {
                                         BigDecimal cuantiaMenor, String formato) {
         BigDecimal uvt = uvtManager.uvtParaAnio(anioGravable);
         ContextoValidacion contexto = new ContextoValidacion(
-                operacion, uvt, catalogo.conceptosParaFormato(formato), cuantiaMenor, formato);
+                operacion, uvt, catalogo.conceptosParaFormato(formato), cuantiaMenor, formato, anioGravable);
         return ruleEngine.validar(contexto);
     }
 
