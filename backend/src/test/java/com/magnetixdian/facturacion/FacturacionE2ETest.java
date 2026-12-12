@@ -2,7 +2,6 @@ package com.magnetixdian.facturacion;
 
 import com.magnetixdian.application.ServicioFacturacion;
 import com.magnetixdian.domain.factura.FacturaDatos;
-import com.magnetixdian.domain.factura.FacturaLinea;
 import com.magnetixdian.domain.factura.TipoDocumento;
 import com.magnetixdian.infrastructure.persistence.EmpresaFeConfigJpa;
 import com.magnetixdian.infrastructure.persistence.EmpresaJpa;
@@ -25,7 +24,6 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -44,7 +42,7 @@ import static org.mockito.Mockito.*;
     "magnetixdian.jwt.secret=test-secret-key-for-testing-purposes-only-32-chars",
     "magnetixdian.app.frontend-url=http://localhost:5173",
     "magnetixdian.auth.expose-token=true",
-    "magistrixdian.seguridad.fail-fast=false"
+    "magnetixdian.seguridad.fail-fast=false"
 })
 class FacturacionE2ETest {
 
