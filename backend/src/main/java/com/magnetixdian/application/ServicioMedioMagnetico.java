@@ -10,6 +10,7 @@ import com.magnetixdian.infrastructure.excel.ImportadorExcel;
 import com.magnetixdian.infrastructure.excel.PlantillaExcelGenerator;
 import com.magnetixdian.infrastructure.xml.GeneradorXml1001;
 import com.magnetixdian.infrastructure.xml.GeneradorXml1002;
+import com.magnetixdian.infrastructure.xml.XmlValidator;
 import com.magnetixdian.interfaces.dto.SugerenciaDvDto;
 import com.magnetixdian.interfaces.dto.TercerosResumenDto;
 import com.magnetixdian.infrastructure.persistence.DetalleErrorJpa;
@@ -46,6 +47,7 @@ public class ServicioMedioMagnetico {
     private final ServicioValidacion servicioValidacion;
     private final GeneradorXml1001 generadorXml1001;
     private final GeneradorXml1002 generadorXml1002;
+    private final XmlValidator xmlValidator;
     private final FormatoExogenaRegistry formatos;
 
     public ServicioMedioMagnetico(MedioMagneticoRepository medioRepo,
@@ -58,6 +60,7 @@ public class ServicioMedioMagnetico {
                                   ServicioValidacion servicioValidacion,
                                   GeneradorXml1001 generadorXml1001,
                                   GeneradorXml1002 generadorXml1002,
+                                  XmlValidator xmlValidator,
                                   FormatoExogenaRegistry formatos) {
         this.medioRepo = medioRepo;
         this.operacionRepo = operacionRepo;
@@ -69,6 +72,7 @@ public class ServicioMedioMagnetico {
         this.servicioValidacion = servicioValidacion;
         this.generadorXml1001 = generadorXml1001;
         this.generadorXml1002 = generadorXml1002;
+        this.xmlValidator = xmlValidator;
         this.formatos = formatos;
     }
 
@@ -250,6 +254,14 @@ public class ServicioMedioMagnetico {
         String xml = "1002".equalsIgnoreCase(medio.getFormato())
                 ? generadorXml1002.generar(medio, operaciones)
                 : generadorXml1001.generar(medio, operaciones);
+
+        // Validar XML contra XSD
+        var xsdResult = xmlValidator.validate(xml, medio.getFormato());
+        if (!xsdResult.valid()) {
+            String errorMsg = "XML generado no cumple con el esquema XSD: " + String.join("; ", xsdResult.errors());
+            throw new IllegalStateException(errorMsg);
+        }
+
         medio.setEstado("XML_GENERADO");
         medio.touch();
         medioRepo.save(medio);
