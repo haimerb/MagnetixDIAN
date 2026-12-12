@@ -58,7 +58,7 @@ class TopeUvtPagosReglaTest {
     private OperacionDatos operacion(BigDecimal pago, boolean cuantiaMenor) {
         return new OperacionDatos(1, "NIT", "900123456", 8, "2012",
                 pago, null, null, null, null,
-                null, null, null, null, null, cuantiaMenor);
+                null, null, null, null, null, cuantiaMenor, null);
     }
 
     private ContextoValidacion contexto(OperacionDatos op) {
