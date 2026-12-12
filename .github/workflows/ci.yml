@@ -75,13 +75,13 @@ jobs:
       DB_URL: jdbc:postgresql://localhost:5432/magnetixdian?characterEncoding=UTF-8
       DB_USER: magnetixdian
       DB_PASSWORD: magnetixdian
-      JWT_SECRET: bWFnbmV0aXhkaWFuLXN1cGVyLXNlY3JldC1rZXktZm9yLWp3dC1zaWduaW5nLTIwMjYtcGt6ZDEyM2ZiYQ==
       JWT_KEY_ID: primary
-      CRYPTO_KEY: magnetixdian-dev-crypto-key-change-me
       CRYPTO_KEY_ID: primary
       SEGURIDAD_FAIL_FAST: "false"
       TENANT_FILTER_ENABLED: "false"
       AUTH_EXPOSE_TOKEN: "true"
+      SPRING_DATASOURCE_HIKARI_CONNECTION_TIMEOUT: 5000
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 2
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
