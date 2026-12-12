@@ -10,6 +10,7 @@ import com.magnetixdian.application.ServicioPeriodos;
 import com.magnetixdian.application.ServicioPlanCuentas;
 import com.magnetixdian.application.ServicioReportesContables;
 import com.magnetixdian.application.ServicioTerceros;
+import com.magnetixdian.infrastructure.persistence.ConciliacionTesoreriaJpa;
 import com.magnetixdian.interfaces.dto.AsientoContableDto;
 import com.magnetixdian.interfaces.dto.AsientoPendienteDto;
 import com.magnetixdian.interfaces.dto.BalanceComprobacionDto;
@@ -22,6 +23,7 @@ import com.magnetixdian.interfaces.dto.PaginaDto;
 import com.magnetixdian.interfaces.dto.PeriodoContableDto;
 import com.magnetixdian.interfaces.dto.RegimenContableDto;
 import com.magnetixdian.interfaces.dto.ResultadoConciliacionDto;
+import com.magnetixdian.interfaces.dto.GuardarConciliacionTesoreriaRequest;
 import com.magnetixdian.interfaces.dto.ResultadoConciliacionTesoreriaDto;
 import com.magnetixdian.interfaces.dto.ResumenContableDto;
 import com.magnetixdian.interfaces.dto.SolicitudAsientoDto;
@@ -32,18 +34,10 @@ import com.magnetixdian.interfaces.dto.SolicitudEstadoAsientoDto;
 import com.magnetixdian.interfaces.dto.SolicitudPeriodoDto;
 import com.magnetixdian.interfaces.dto.SolicitudTerceroDto;
 import com.magnetixdian.interfaces.dto.TerceroContableDto;
-import com.magnetixdian.security.AutorizacionEmpresa;
-import com.magnetixdian.interfaces.dto.SaldoCuentaDto;
 import com.magnetixdian.interfaces.dto.EstadoFinancieroNiifDto;
 import com.magnetixdian.interfaces.dto.EstadoFinancieroComparativoDto;
-import com.magnetixdian.interfaces.dto.GrupoEstadoComparativoDto;
-import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
+import com.magnetixdian.interfaces.dto.EstadoResultadosNiifDto;
+import com.magnetixdian.security.AutorizacionEmpresa;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
@@ -163,9 +157,35 @@ public class ContabilidadController {
         return ResponseEntity.ok(servicioPeriodos.crear(empresaId, solicitud));
     }
 
+    @PostMapping("/periodos/cerrar-anio-mes")
+    public ResponseEntity<String> cerrarPeriodoAnioMes(
+            @PathVariable Long empresaId,
+            @RequestParam Integer anio,
+            @RequestParam Integer mes,
+            Authentication authentication) {
+        autorizacion.verificar(empresaId, authentication);
+        servicioPeriodos.cerrarPeriodo(empresaId, anio, mes);
+        return ResponseEntity.ok("Periodo cerrado exitosamente");
+    }
 
 
-    @GetMapping("/centros-costo")
+
+
+
+
+
+    @PostMapping("/periodos/{periodoId}/reapertura")
+    public ResponseEntity<MovimientoContableDto> reabrirPeriodo(
+            @PathVariable Long periodoId,
+            @RequestParam Long empresaId,
+            Authentication authentication) {
+        autorizacion.verificar(empresaId, authentication);
+        MovimientoContableDto asiento = servicioPeriodos.generarAsientoReapertura(empresaId, periodoId, periodoId);
+        return ResponseEntity.ok(asiento);
+    }
+
+
+        @GetMapping("/centros-costo")
     public ResponseEntity<List<CentroCostoDto>> centrosCosto(@PathVariable Long empresaId,
                                                              Authentication authentication) {
         autorizacion.verificar(empresaId, authentication);
@@ -318,6 +338,20 @@ public class ContabilidadController {
                 codigoCuenta, centroCostoId, terceroId, pagina, tamano));
     }
 
+    @GetMapping("/reportes/reporte-tercero-con-asiento")
+    public ResponseEntity<PaginaDto<MovimientoContableDto>> reporteTerceroConAsiento(
+            @PathVariable Long empresaId,
+            @RequestParam(value = "fechaDesde", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaDesde,
+            @RequestParam(value = "fechaHasta", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaHasta,
+            @RequestParam(value = "pagina", defaultValue = "0") int pagina,
+            @RequestParam(value = "tamano", defaultValue = "20") int tamano,
+            Authentication authentication) {
+        autorizacion.verificar(empresaId, authentication);
+        return ResponseEntity.ok(servicioReportes.reportePorTerceroConAsiento(empresaId, fechaDesde, fechaHasta, pagina, tamano));
+    }
+
     @GetMapping("/reportes/balance-comprobacion")
     public ResponseEntity<BalanceComprobacionDto> balanceComprobacion(
             @PathVariable Long empresaId,
@@ -349,6 +383,16 @@ public class ContabilidadController {
         return ResponseEntity.ok(servicioReportes.estadoResultados(empresaId, fechaDesde, fechaHasta));
     }
 
+    @GetMapping("/reportes/estado-resultados-niif")
+    public ResponseEntity<EstadoResultadosNiifDto> estadoResultadosNiif(
+            @PathVariable Long empresaId,
+            @RequestParam("fechaDesde") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaDesde,
+            @RequestParam("fechaHasta") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaHasta,
+            Authentication authentication) {
+        autorizacion.verificar(empresaId, authentication);
+        return ResponseEntity.ok(servicioReportes.estadoResultadosNiif(empresaId, fechaDesde, fechaHasta));
+    }
+
     @GetMapping("/reportes/flujo-efectivo")
     public ResponseEntity<FlujoEfectivoDto> flujoEfectivo(
             @PathVariable Long empresaId,
@@ -365,36 +409,39 @@ public class ContabilidadController {
             @RequestParam("fechaCorte") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaCorte,
             Authentication authentication) {
         autorizacion.verificar(empresaId, authentication);
-        BalanceComprobacionDto balance = servicioReportes.balanceComprobacion(empresaId, fechaCorte.minusYears(1), fechaCorte);
-        Map<String, List<SaldoCuentaDto>> clasificacion = new HashMap<>();
-        clasificacion.put("corriente", new ArrayList<>());
-        clasificacion.put("no corriente", new ArrayList<>());
-        for (SaldoCuentaDto c : balance.cuentas()) {
-            String prefijo = c.codigo().substring(0, 2);
-            if (Set.of("11", "12", "13", "14").contains(prefijo)) {
-                clasificacion.get("corriente").add(c);
-            } else if (Set.of("15", "16", "17", "18").contains(prefijo)) {
-                clasificacion.get("no corriente").add(c);
-            }
-        }
-        BigDecimal totalActivo = BigDecimal.ZERO;
-        for (SaldoCuentaDto c : balance.cuentas()) {
-            if (Set.of("11", "12", "13", "14", "15", "16", "17", "18").contains(c.codigo())) {
-                totalActivo = totalActivo.add(c.saldoFinal());
-            }
-        }
-        BigDecimal totalPasivoPatrimonio = BigDecimal.ZERO;
-        for (SaldoCuentaDto c : balance.cuentas()) {
-            if (Set.of("21", "22", "23", "24", "25", "26", "27", "28", "3").contains(c.codigo())) {
-                totalPasivoPatrimonio = totalPasivoPatrimonio.add(c.saldoFinal());
-            }
-        }
-        BigDecimal resultadoEjercicio = BigDecimal.ZERO;
-        boolean ecuacionCuadra = totalActivo.equals(totalPasivoPatrimonio.add(resultadoEjercicio));
-        EstadoFinancieroNiifDto niif = new EstadoFinancieroNiifDto(
-                "Balance general", fechaCorte,
-                totalActivo, totalPasivoPatrimonio, ecuacionCuadra, resultadoEjercicio);
-        return ResponseEntity.ok(niif);
+        return ResponseEntity.ok(servicioReportes.balanceGeneralNiif(empresaId, fechaCorte));
+    }
+
+    @GetMapping("/reportes/balance-general-comparativo")
+    public ResponseEntity<EstadoFinancieroComparativoDto> balanceGeneralComparativo(
+            @PathVariable Long empresaId,
+            @RequestParam("fechaCorte") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaCorte,
+            @RequestParam(value = "fechaComparativa", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaComparativa,
+            Authentication authentication) {
+        autorizacion.verificar(empresaId, authentication);
+        LocalDate corteComparativo = fechaComparativa != null ? fechaComparativa : fechaCorte.minusYears(1);
+        return ResponseEntity.ok(servicioReportes.balanceGeneralComparativo(
+                empresaId, null, fechaCorte, null, corteComparativo));
+    }
+
+    @GetMapping("/reportes/estado-resultados-comparativo")
+    public ResponseEntity<EstadoFinancieroComparativoDto> estadoResultadosComparativo(
+            @PathVariable Long empresaId,
+            @RequestParam("fechaDesde") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaDesde,
+            @RequestParam("fechaHasta") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaHasta,
+            @RequestParam(value = "fechaDesdeComparativa", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaDesdeComparativa,
+            @RequestParam(value = "fechaHastaComparativa", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaHastaComparativa,
+            Authentication authentication) {
+        autorizacion.verificar(empresaId, authentication);
+        LocalDate desdeComparativo = fechaDesdeComparativa != null
+                ? fechaDesdeComparativa : fechaDesde.minusYears(1);
+        LocalDate hastaComparativo = fechaHastaComparativa != null
+                ? fechaHastaComparativa : fechaHasta.minusYears(1);
+        return ResponseEntity.ok(servicioReportes.estadoResultadosComparativo(
+                empresaId, fechaDesde, fechaHasta, desdeComparativo, hastaComparativo));
     }
 
     @GetMapping("/reportes/{reporte}/export")
@@ -411,10 +458,17 @@ public class ContabilidadController {
             @RequestParam(value = "codigoCuenta", required = false) String codigoCuenta,
             @RequestParam(value = "centroCostoId", required = false) Long centroCostoId,
             @RequestParam(value = "terceroId", required = false) Long terceroId,
+            @RequestParam(value = "fechaComparativa", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaComparativa,
+            @RequestParam(value = "fechaDesdeComparativa", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaDesdeComparativa,
+            @RequestParam(value = "fechaHastaComparativa", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaHastaComparativa,
             Authentication authentication) {
         autorizacion.verificar(empresaId, authentication);
         byte[] archivo = servicioExportacionReportes.exportar(empresaId, reporte, formato, fechaDesde,
-                fechaHasta, fechaCorte, codigoCuenta, centroCostoId, terceroId);
+                fechaHasta, fechaCorte, codigoCuenta, centroCostoId, terceroId, fechaComparativa,
+                fechaDesdeComparativa, fechaHastaComparativa);
         String formatoNormalizado = formato == null ? "xlsx" : formato.trim().toLowerCase();
         String ext = "pdf".equals(formatoNormalizado) ? "pdf" : "xlsx";
         String mediaType = "pdf".equals(ext)
@@ -451,6 +505,17 @@ public class ContabilidadController {
         autorizacion.verificar(empresaId, authentication);
         return ResponseEntity.ok(servicioConciliacion.conciliarTesoreria(
                 empresaId, solicitud.movimientosBanco()));
+    }
+
+    @PostMapping("/conciliacion/tesoreria/guardar")
+    public ResponseEntity<ConciliacionTesoreriaJpa> guardarConciliacionTesoreria(
+            @PathVariable Long empresaId,
+            @RequestBody GuardarConciliacionTesoreriaRequest solicitud,
+            Authentication authentication) {
+        autorizacion.verificar(empresaId, authentication);
+        ConciliacionTesoreriaJpa guardada = servicioConciliacion.guardarConciliacionTesoreria(
+                empresaId, solicitud.resultado(), solicitud.movimientosBanco());
+        return ResponseEntity.ok(guardada);
     }
 
     @GetMapping("/reportes/resumen-cuentas")

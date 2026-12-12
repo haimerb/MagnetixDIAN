@@ -65,6 +65,13 @@ public class ServicioAsientos {
         this.entityManager = entityManager;
     }
 
+    @Transactional(readOnly = true)
+    public Optional<AsientoContableDto> buscarPorId(Long empresaId, Long asientoId) {
+        return asientoRepository.findById(asientoId)
+                .filter(asiento -> empresaId.equals(asiento.getEmpresaId()))
+                .map(ServicioContabilizacion::mapear);
+    }
+
     public AsientoContableDto crear(Long empresaId, SolicitudAsientoDto solicitud) {
         if (solicitud == null || solicitud.fecha() == null) {
             throw new IllegalArgumentException("La fecha del asiento es obligatoria.");
@@ -362,7 +369,7 @@ public class ServicioAsientos {
                 empresaId, origen, origenId, tipoEvento);
     }
 
-    private PeriodoContableJpa periodoAbierto(Long empresaId, LocalDate fecha) {
+    public PeriodoContableJpa periodoAbierto(Long empresaId, LocalDate fecha) {
         PeriodoContableJpa periodo = periodoRepository.findVigentePorFecha(empresaId, fecha)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "No existe periodo contable para la fecha " + fecha + "."));

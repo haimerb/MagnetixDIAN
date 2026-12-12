@@ -15,7 +15,8 @@ public record ContextoValidacion(
         BigDecimal valorUvt,
         Map<String, String> conceptosValidos,
         BigDecimal cuantiaMenor,
-        String formato
+        String formato,
+        Integer anioGravable
 ) {
 
     public static final String FORMATO_DEFECTO = "1001";
@@ -25,11 +26,21 @@ public record ContextoValidacion(
      */
     public ContextoValidacion(OperacionDatos operacion, BigDecimal valorUvt,
                               Map<String, String> conceptosValidos, BigDecimal cuantiaMenor) {
-        this(operacion, valorUvt, conceptosValidos, cuantiaMenor, FORMATO_DEFECTO);
+        this(operacion, valorUvt, conceptosValidos, cuantiaMenor, FORMATO_DEFECTO, null);
+    }
+
+    public ContextoValidacion(OperacionDatos operacion, BigDecimal valorUvt,
+                              Map<String, String> conceptosValidos, BigDecimal cuantiaMenor,
+                              String formato) {
+        this(operacion, valorUvt, conceptosValidos, cuantiaMenor, formato, null);
     }
 
     public String formato() {
         return formato == null || formato.isBlank() ? FORMATO_DEFECTO : formato;
+    }
+
+    public Integer anioGravable() {
+        return anioGravable;
     }
 
     /**

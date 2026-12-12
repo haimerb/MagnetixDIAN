@@ -23,6 +23,7 @@ export {
   registrarCobroClienteErp,
   registrarMovimientoInventarioErp,
   registrarPagoProveedorErp,
+  trasladarInventarioErp,
 } from '../client'
 export type {
   ActivoErp,
@@ -49,4 +50,6 @@ export type {
   RecepcionErp,
   RecepcionErpRequest,
   RecepcionLineaErpRequest,
+  TrasladoInventarioErp,
+  TrasladoInventarioErpRequest,
 } from '../client'

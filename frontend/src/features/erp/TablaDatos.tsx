@@ -1,21 +1,13 @@
-import Alert from '@mui/material/Alert'
-import Paper from '@mui/material/Paper'
-import Table from '@mui/material/Table'
-import TableBody from '@mui/material/TableBody'
-import TableCell from '@mui/material/TableCell'
-import TableContainer from '@mui/material/TableContainer'
-import TableHead from '@mui/material/TableHead'
-import TableRow from '@mui/material/TableRow'
-import Typography from '@mui/material/Typography'
 import type { ReactNode } from 'react'
-import EmptyState from '../../components/ui/EmptyState'
-import LoadingState from '../../components/ui/LoadingState'
+import DataTable, { type ColumnaDataTable } from '../../components/ui/DataTable'
 
 export type ColumnaDatos<T> = {
   id: string
   label: string
   render: (fila: T) => ReactNode
   align?: 'left' | 'right'
+  sortable?: boolean
+  valorOrden?: (fila: T) => string | number | null | undefined
 }
 
 type TablaDatosProps<T> = {
@@ -25,6 +17,8 @@ type TablaDatosProps<T> = {
   cargando: boolean
   error: string | null
   mensajeVacio?: string
+  paginar?: boolean
+  filasPorPagina?: number
 }
 
 export default function TablaDatos<T>({
@@ -34,35 +28,30 @@ export default function TablaDatos<T>({
   cargando,
   error,
   mensajeVacio = 'No hay registros disponibles.',
+  paginar = false,
+  filasPorPagina,
 }: TablaDatosProps<T>) {
-  if (cargando) return <LoadingState label="Cargando registros…" minHeight="24vh" compacto />
-  if (error) return <Alert severity="error">{error}</Alert>
-  if (datos.length === 0) return <EmptyState title="Sin registros" description={mensajeVacio} />
+  const columnasDataTable: ColumnaDataTable<T>[] = columnas.map((columna) => ({
+    id: columna.id,
+    label: columna.label,
+    render: columna.render,
+    align: columna.align,
+    sortable: columna.sortable ?? true,
+    valorOrden: columna.valorOrden,
+  }))
 
   return (
-    <TableContainer component={Paper} variant="outlined">
-      <Table size="small">
-        <TableHead>
-          <TableRow>
-            {columnas.map((columna) => (
-              <TableCell key={columna.id} align={columna.align ?? 'left'}>
-                <Typography variant="subtitle2">{columna.label}</Typography>
-              </TableCell>
-            ))}
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {datos.map((fila) => (
-            <TableRow key={clave(fila)} hover>
-              {columnas.map((columna) => (
-                <TableCell key={columna.id} align={columna.align ?? 'left'}>
-                  {columna.render(fila)}
-                </TableCell>
-              ))}
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </TableContainer>
+    <DataTable
+      ariaLabel="Tabla de registros"
+      columnas={columnasDataTable}
+      filas={datos}
+      clave={clave}
+      cargando={cargando}
+      error={error}
+      tituloVacio="Sin registros"
+      descripcionVacio={mensajeVacio}
+      paginar={paginar}
+      filasPorPagina={filasPorPagina}
+    />
   )
 }

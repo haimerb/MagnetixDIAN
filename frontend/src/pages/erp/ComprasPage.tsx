@@ -10,6 +10,7 @@ import Typography from '@mui/material/Typography'
 import {
   crearCompraErp,
   listarComprasErp,
+  listarExistenciasErp,
   listarRecepcionesErp,
   recibirCompraErp,
 } from '../../api/erp/erp'
@@ -19,11 +20,30 @@ import SectionCard from '../../components/ui/SectionCard'
 import EstadoChip from '../../components/ui/EstadoChip'
 import { useEmpresaActiva } from '../../features/auth/useEmpresaActiva'
 import { money } from '../../features/facturacion/calculos'
+import SelectorProducto from '../../features/erp/SelectorProducto'
+import SelectorTercero from '../../features/erp/SelectorTercero'
 import TablaDatos from '../../features/erp/TablaDatos'
 import type { ColumnaDatos } from '../../features/erp/TablaDatos'
+import { normalizarProductos, numeroNoNegativo, numeroPositivo } from '../../features/erp/maestros'
 import { useRecursoEmpresa } from '../../features/erp/useRecursoEmpresa'
 
 const hoy = () => new Date().toISOString().slice(0, 10)
+
+type LineaRecepcion = {
+  id: string
+  productoId: string
+  descripcion: string
+  cantidad: string
+  costoUnitario: string
+}
+
+const lineaRecepcionVacia = (): LineaRecepcion => ({
+  id: Math.random().toString(36).slice(2),
+  productoId: '',
+  descripcion: '',
+  cantidad: '1',
+  costoUnitario: '0',
+})
 
 const columnasCompras: ColumnaDatos<CompraErp>[] = [
   { id: 'numero', label: 'Número', render: (fila) => <Typography variant="body2">{fila.numero}</Typography> },
@@ -50,6 +70,7 @@ export default function ComprasPage() {
   const { empresaId, cargando: cargandoEmpresa } = useEmpresaActiva()
   const compras = useRecursoEmpresa(empresaId, listarComprasErp)
   const recepciones = useRecursoEmpresa(empresaId, listarRecepcionesErp)
+  const existencias = useRecursoEmpresa(empresaId, listarExistenciasErp)
 
   const [numero, setNumero] = useState('')
   const [proveedorId, setProveedorId] = useState('')
@@ -60,15 +81,16 @@ export default function ComprasPage() {
   const [compraId, setCompraId] = useState('')
   const [numeroRecepcion, setNumeroRecepcion] = useState('')
   const [bodega, setBodega] = useState('Principal')
-  const [productoId, setProductoId] = useState('')
-  const [descripcion, setDescripcion] = useState('')
-  const [cantidad, setCantidad] = useState('1')
-  const [costoUnitario, setCostoUnitario] = useState('1000000')
+  const [lineasRecepcion, setLineasRecepcion] = useState<LineaRecepcion[]>([lineaRecepcionVacia()])
   const [operacion, setOperacion] = useState<'crear' | 'recibir' | null>(null)
   const [resultado, setResultado] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const total = useMemo(() => (Number(subtotal) || 0) + (Number(impuestos) || 0), [subtotal, impuestos])
+  const productos = useMemo(
+    () => normalizarProductos(existencias.datos.map((existencia) => ({ id: existencia.productoId }))),
+    [existencias.datos],
+  )
   const compraSeleccionada = compraId || (compras.datos[0] ? String(compras.datos[0].id) : '')
 
   const crear = async () => {
@@ -108,13 +130,21 @@ export default function ComprasPage() {
 
   const recibir = async () => {
     if (empresaId == null || !compraSeleccionada) return
-    const cantidadValor = Number(cantidad)
-    const costoValor = Number(costoUnitario)
-    if (!numeroRecepcion.trim() || !bodega.trim() || !productoId.trim()) {
-      setError('Número, bodega y producto son obligatorios.')
+    if (!numeroRecepcion.trim() || !bodega.trim()) {
+      setError('Número y bodega son obligatorios.')
       return
     }
-    if (!Number.isFinite(cantidadValor) || cantidadValor <= 0 || !Number.isFinite(costoValor) || costoValor < 0) {
+    const lineas = lineasRecepcion.map((linea) => ({
+      productoId: linea.productoId.trim(),
+      descripcion: linea.descripcion.trim() || null,
+      cantidad: numeroPositivo(linea.cantidad),
+      costoUnitario: numeroNoNegativo(linea.costoUnitario),
+    }))
+    if (lineas.length === 0 || lineas.some((linea) => !linea.productoId)) {
+      setError('Cada línea debe tener un producto.')
+      return
+    }
+    if (lineas.some((linea) => linea.cantidad == null || linea.costoUnitario == null)) {
       setError('Cantidad y costo unitario deben ser valores válidos.')
       return
     }
@@ -127,12 +157,12 @@ export default function ComprasPage() {
         fecha: hoy(),
         bodega: bodega.trim(),
         observaciones: null,
-        lineas: [{
-          productoId: productoId.trim(),
-          descripcion: descripcion.trim() || null,
-          cantidad: cantidadValor,
-          costoUnitario: costoValor,
-        }],
+        lineas: lineas.map((linea) => ({
+          productoId: linea.productoId,
+          descripcion: linea.descripcion,
+          cantidad: linea.cantidad as number,
+          costoUnitario: linea.costoUnitario as number,
+        })),
       })
       setResultado(`Recepción ${recepcion.numero} registrada.`)
       recepciones.recargar()
@@ -161,10 +191,16 @@ export default function ComprasPage() {
             <TextField fullWidth label="Número" value={numero} onChange={(e) => setNumero(e.target.value)} />
           </Grid>
           <Grid size={{ xs: 12, md: 4 }}>
-            <TextField fullWidth label="Documento proveedor" value={proveedorId} onChange={(e) => setProveedorId(e.target.value)} />
-          </Grid>
-          <Grid size={{ xs: 12, md: 4 }}>
-            <TextField fullWidth label="Proveedor" value={proveedorNombre} onChange={(e) => setProveedorNombre(e.target.value)} />
+            <SelectorTercero
+              empresaId={empresaId}
+              value={proveedorId}
+              onChange={(id, nombre) => {
+                setProveedorId(id)
+                setProveedorNombre(nombre)
+              }}
+              label="Proveedor"
+              required
+            />
           </Grid>
           <Grid size={{ xs: 12, md: 4 }}>
             <TextField fullWidth type="date" label="Fecha" value={fecha} slotProps={{ inputLabel: { shrink: true } }} onChange={(e) => setFecha(e.target.value)} />
@@ -218,17 +254,60 @@ export default function ComprasPage() {
           <Grid size={{ xs: 12, md: 4 }}>
             <TextField fullWidth label="Bodega" value={bodega} onChange={(e) => setBodega(e.target.value)} />
           </Grid>
-          <Grid size={{ xs: 12, md: 4 }}>
-            <TextField fullWidth label="Producto" value={productoId} onChange={(e) => setProductoId(e.target.value)} />
-          </Grid>
-          <Grid size={{ xs: 12, md: 4 }}>
-            <TextField fullWidth label="Descripción" value={descripcion} onChange={(e) => setDescripcion(e.target.value)} />
-          </Grid>
-          <Grid size={{ xs: 12, md: 2 }}>
-            <TextField fullWidth type="number" label="Cantidad" value={cantidad} onChange={(e) => setCantidad(e.target.value)} />
-          </Grid>
-          <Grid size={{ xs: 12, md: 2 }}>
-            <TextField fullWidth type="number" label="Costo unitario" value={costoUnitario} onChange={(e) => setCostoUnitario(e.target.value)} />
+          {lineasRecepcion.map((linea, indice) => (
+            <Grid key={linea.id} size={{ xs: 12 }}>
+              <Grid container spacing={2} alignItems="center">
+                <Grid size={{ xs: 12, md: 4 }}>
+                  <SelectorProducto
+                    opciones={productos}
+                    value={linea.productoId}
+                    onChange={(id) => setLineasRecepcion((actuales) => actuales.map((item) => item.id === linea.id ? { ...item, productoId: id } : item))}
+                    label={`Producto ${indice + 1}`}
+                    required
+                  />
+                </Grid>
+                <Grid size={{ xs: 12, md: 3 }}>
+                  <TextField
+                    fullWidth
+                    label="Descripción"
+                    value={linea.descripcion}
+                    onChange={(e) => setLineasRecepcion((actuales) => actuales.map((item) => item.id === linea.id ? { ...item, descripcion: e.target.value } : item))}
+                  />
+                </Grid>
+                <Grid size={{ xs: 6, md: 2 }}>
+                  <TextField
+                    fullWidth
+                    type="number"
+                    label="Cantidad"
+                    value={linea.cantidad}
+                    onChange={(e) => setLineasRecepcion((actuales) => actuales.map((item) => item.id === linea.id ? { ...item, cantidad: e.target.value } : item))}
+                  />
+                </Grid>
+                <Grid size={{ xs: 6, md: 2 }}>
+                  <TextField
+                    fullWidth
+                    type="number"
+                    label="Costo unitario"
+                    value={linea.costoUnitario}
+                    onChange={(e) => setLineasRecepcion((actuales) => actuales.map((item) => item.id === linea.id ? { ...item, costoUnitario: e.target.value } : item))}
+                  />
+                </Grid>
+                <Grid size={{ xs: 12, md: 1 }}>
+                  <Button
+                    color="error"
+                    disabled={lineasRecepcion.length === 1}
+                    onClick={() => setLineasRecepcion((actuales) => actuales.filter((item) => item.id !== linea.id))}
+                  >
+                    Quitar
+                  </Button>
+                </Grid>
+              </Grid>
+            </Grid>
+          ))}
+          <Grid size={{ xs: 12 }}>
+            <Button onClick={() => setLineasRecepcion((actuales) => [...actuales, lineaRecepcionVacia()])}>
+              Agregar línea
+            </Button>
           </Grid>
           <Grid size={{ xs: 12 }}>
             <Button

@@ -5,6 +5,9 @@ import com.magnetixdian.infrastructure.persistence.AsientoContableRepository;
 import com.magnetixdian.infrastructure.persistence.ConciliacionJpa;
 import com.magnetixdian.infrastructure.persistence.ConciliacionLineaJpa;
 import com.magnetixdian.infrastructure.persistence.ConciliacionRepository;
+import com.magnetixdian.infrastructure.persistence.ConciliacionTesoreriaJpa;
+import com.magnetixdian.infrastructure.persistence.ConciliacionTesoreriaLineaJpa;
+import com.magnetixdian.infrastructure.persistence.ConciliacionTesoreriaRepository;
 import com.magnetixdian.infrastructure.persistence.DocumentoRadianJpa;
 import com.magnetixdian.infrastructure.persistence.DocumentoRadianRepository;
 import com.magnetixdian.interfaces.dto.ConciliacionLineaDto;
@@ -20,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -44,14 +48,17 @@ public class ServicioConciliacion {
     private final DocumentoRadianRepository documentoRepository;
     private final AsientoContableRepository asientoRepository;
     private final ConciliacionRepository conciliacionRepository;
+    private final ConciliacionTesoreriaRepository conciliacionTesoreriaRepository;
     private JdbcTemplate jdbc;
 
     public ServicioConciliacion(DocumentoRadianRepository documentoRepository,
                                 AsientoContableRepository asientoRepository,
-                                ConciliacionRepository conciliacionRepository) {
+                                ConciliacionRepository conciliacionRepository,
+                                ConciliacionTesoreriaRepository conciliacionTesoreriaRepository) {
         this.documentoRepository = documentoRepository;
         this.asientoRepository = asientoRepository;
         this.conciliacionRepository = conciliacionRepository;
+        this.conciliacionTesoreriaRepository = conciliacionTesoreriaRepository;
     }
 
     @Autowired(required = false)
@@ -145,6 +152,42 @@ jdbc.query(sql, rs -> {
         }
         return new ResultadoConciliacionTesoreriaDto(totalLibro, totalBanco,
                 totalLibro.subtract(totalBanco), coincidencias, lineas);
+    }
+
+    public ConciliacionTesoreriaJpa guardarConciliacionTesoreria(Long empresaId,
+                                                                 ResultadoConciliacionTesoreriaDto resultado,
+                                                                 List<MovimientoTesoreriaDto> movimientosBanco) {
+        if (resultado == null || resultado.lineas() == null || resultado.lineas().isEmpty()) {
+            throw new IllegalArgumentException("No hay líneas de conciliación para guardar.");
+        }
+        ConciliacionTesoreriaJpa conciliacion = new ConciliacionTesoreriaJpa();
+        conciliacion.setEmpresaId(empresaId);
+        if (movimientosBanco != null && !movimientosBanco.isEmpty()) {
+            LocalDate desde = movimientosBanco.stream().map(MovimientoTesoreriaDto::fecha)
+                    .filter(java.util.Objects::nonNull).min(LocalDate::compareTo).orElse(null);
+            LocalDate hasta = movimientosBanco.stream().map(MovimientoTesoreriaDto::fecha)
+                    .filter(java.util.Objects::nonNull).max(LocalDate::compareTo).orElse(null);
+            conciliacion.setFechaDesde(desde);
+            conciliacion.setFechaHasta(hasta);
+        }
+        conciliacion.setSaldoLibro(resultado.saldoLibro());
+        conciliacion.setSaldoBanco(resultado.saldoBanco());
+        conciliacion.setDiferencia(resultado.diferencia());
+        conciliacion.setCoincidencias(resultado.coincidencias());
+
+        for (LineaConciliacionTesoreriaDto lineaDto : resultado.lineas()) {
+            ConciliacionTesoreriaLineaJpa linea = new ConciliacionTesoreriaLineaJpa();
+            linea.setFecha(lineaDto.fecha());
+            linea.setReferencia(lineaDto.referencia());
+            linea.setCuentaCodigo(lineaDto.cuentaCodigo());
+            linea.setDescripcion(lineaDto.descripcion());
+            linea.setValorLibro(lineaDto.valorLibro());
+            linea.setValorBanco(lineaDto.valorBanco());
+            linea.setEstado(lineaDto.estado());
+            conciliacion.agregarLinea(linea);
+        }
+
+        return conciliacionTesoreriaRepository.saveAndFlush(conciliacion);
     }
 
     private static String clave(LocalDate fecha, String referencia, String cuenta) {

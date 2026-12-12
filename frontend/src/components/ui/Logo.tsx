@@ -1,6 +1,6 @@
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
-import { useTheme } from '@mui/material/styles'
+import { alpha, useTheme } from '@mui/material/styles'
 import type { Branding } from '../../api/client'
 
 type LogoProps = {
@@ -45,12 +45,12 @@ export default function Logo({
             width="36"
             height="36"
             rx="11"
-            fill={onDark ? 'rgba(255,255,255,0.14)' : primario}
+            fill={onDark ? alpha(theme.palette.common.white, 0.14) : primario}
           />
           <path
             d="M11 28V13l9 8 9-8v15"
             fill="none"
-            stroke="#ffffff"
+            stroke={theme.palette.common.white}
             strokeWidth="3.4"
             strokeLinejoin="round"
             strokeLinecap="round"
@@ -67,7 +67,7 @@ export default function Logo({
             fontSize: size * 0.5,
             letterSpacing: '-0.02em',
             lineHeight: 1,
-            color: onDark ? '#ffffff' : 'text.primary',
+            color: onDark ? 'common.white' : 'text.primary',
           }}
         >
           {branding?.displayName ? (

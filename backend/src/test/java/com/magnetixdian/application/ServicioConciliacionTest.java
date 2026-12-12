@@ -4,6 +4,7 @@ import com.magnetixdian.infrastructure.persistence.AsientoContableJpa;
 import com.magnetixdian.infrastructure.persistence.AsientoContableRepository;
 import com.magnetixdian.infrastructure.persistence.ConciliacionJpa;
 import com.magnetixdian.infrastructure.persistence.ConciliacionRepository;
+import com.magnetixdian.infrastructure.persistence.ConciliacionTesoreriaRepository;
 import com.magnetixdian.infrastructure.persistence.DocumentoRadianJpa;
 import com.magnetixdian.infrastructure.persistence.DocumentoRadianRepository;
 import com.magnetixdian.interfaces.dto.ConciliacionLineaDto;
@@ -32,12 +33,14 @@ class ServicioConciliacionTest {
     private AsientoContableRepository asientoRepository;
     @Mock
     private ConciliacionRepository conciliacionRepository;
+    @Mock
+    private ConciliacionTesoreriaRepository conciliacionTesoreriaRepository;
 
     private ServicioConciliacion servicio;
 
     @BeforeEach
     void setUp() {
-        servicio = new ServicioConciliacion(documentoRepository, asientoRepository, conciliacionRepository);
+        servicio = new ServicioConciliacion(documentoRepository, asientoRepository, conciliacionRepository, conciliacionTesoreriaRepository);
     }
 
     @Test

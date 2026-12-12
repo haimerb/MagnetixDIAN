@@ -68,7 +68,7 @@ class RuleEngineTest {
                 new com.magnetixdian.domain.model.OperacionDatos(
                         1, "NIT", "900123456", 8, "2012",
                         new BigDecimal("3000000"), null, null, null, null,
-                        null, null, null, null, null, false);
+                        null, null, null, null, null, false, null);
         return new ContextoValidacion(op, new BigDecimal("52374"), java.util.Map.of(), null);
     }
 }

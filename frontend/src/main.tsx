@@ -13,6 +13,7 @@ import App from './App'
 import ErrorBoundary from './components/ErrorBoundary'
 import { NotificacionesProvider } from './features/notificaciones/NotificacionesProvider'
 import ThemeModeProvider from './theme/ThemeModeProvider'
+import { PwaProvider } from './features/pwa/PwaProvider'
 
 const sentryDsn = import.meta.env.VITE_SENTRY_DSN as string | undefined
 if (sentryDsn) {
@@ -29,7 +30,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     const scriptBundle = document.querySelector<HTMLScriptElement>('script[type="module"][src*="/assets/index-"]')
     const versionBundle = scriptBundle?.src.match(/index-([a-zA-Z0-9_-]+)\.js/)?.[1]
     const rutaSw = versionBundle ? `/sw-${versionBundle}.js` : '/sw.js'
-    
+
     // Evitar registro múltiple que causa recargas infinitas
     if (!navigator.serviceWorker.controller) {
       navigator.serviceWorker.register(rutaSw).then((registration) => {
@@ -47,7 +48,9 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <ThemeModeProvider>
       <ErrorBoundary>
         <NotificacionesProvider>
-          <App />
+          <PwaProvider>
+            <App />
+          </PwaProvider>
         </NotificacionesProvider>
       </ErrorBoundary>
     </ThemeModeProvider>

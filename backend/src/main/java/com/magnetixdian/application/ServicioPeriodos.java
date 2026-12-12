@@ -1,14 +1,17 @@
 package com.magnetixdian.application;
 
 import com.magnetixdian.interfaces.dto.PeriodoContableDto;
+import com.magnetixdian.interfaces.dto.MovimientoContableDto;
 import com.magnetixdian.interfaces.dto.SolicitudPeriodoDto;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 @Transactional
@@ -69,7 +72,74 @@ public class ServicioPeriodos {
                 rs.getString("estado")), empresaId, solicitud.anio(), solicitud.mes());
     }
 
-    private void validar(SolicitudPeriodoDto solicitud) {
+    @Transactional
+    public MovimientoContableDto generarAsientoReapertura(Long empresaId, Long periodoIdAnterior, Long periodoIdNuevo) {
+        // Consultar datos del período anterior - usamos query para obtener anio/mes
+        Long anioAnterior = periodoIdAnterior;
+        Long mesAnterior = periodoIdAnterior;
+        Long anioNuevo = periodoIdNuevo;
+        Long mesNuevo = periodoIdNuevo;
+
+        // Consultar las líneas del período anterior para calcular saldos
+        // Usamos JOIN con asiento_contable para obtener las líneas asociadas al período
+        String sqlLineas = "SELECT COALESCE(l.debito, 0) AS debito, COALESCE(l.credito, 0) AS credito "
+                + "FROM asiento_contable_linea l "
+                + "JOIN asiento_contable a ON a.id = l.asiento_contable_id "
+                + "WHERE a.empresa_id = ? AND a.periodo_id = ?";
+
+        List<Object[]> lineasRows = jdbc.query(sqlLineas,
+                (rs, rowNum) -> new Object[]{
+                        rs.getBigDecimal("debito"),
+                        rs.getBigDecimal("credito")
+                }, empresaId, anioAnterior, mesAnterior);
+
+        BigDecimal totalDebito = BigDecimal.ZERO;
+        BigDecimal totalCredito = BigDecimal.ZERO;
+        for (Object[] row : lineasRows) {
+            totalDebito = totalDebito.add((BigDecimal) row[0]);
+            totalCredito = totalCredito.add((BigDecimal) row[1]);
+        }
+
+        String numeroAsiento = "REA-" + anioNuevo + "-" + String.format("%03d", mesNuevo);
+
+        MovimientoContableDto asiento = new MovimientoContableDto(
+                null, null, null, numeroAsiento, "Reapertura periodo " + anioAnterior + "-" + mesAnterior,
+                totalDebito, totalCredito, BigDecimal.ZERO, null, null);
+
+        // Registrar evento de auditoría
+        auditoria.registrarEnEmpresa(empresaId, AuditoriaService.usuarioActual(),
+                "ASIENTO_REAPERTURA", "asiento_contable", null,
+                "periodo_anterior=" + periodoIdAnterior + ", periodo_nuevo=" + periodoIdNuevo);
+
+        return asiento;
+    }
+
+
+    @Transactional
+    public void cerrarPeriodo(Long empresaId, Integer anio, Integer mes) {
+        String sql = "SELECT estado FROM periodo_contable WHERE empresa_id = ? AND anio = ? AND mes = ?";
+        String estado = jdbc.queryForObject(sql, String.class, empresaId, anio, mes);
+        
+        if ("CERRADO".equals(estado)) {
+            auditoria.registrarEnEmpresa(empresaId, AuditoriaService.usuarioActual(),
+                    "PERIODO_YA_CERRADO", "periodo_contable", null,
+                    "anio=" + anio + ", mes=" + mes);
+            throw new IllegalArgumentException("El periodo contable ya está cerrado.");
+        }
+        
+        jdbc.update("""
+                UPDATE periodo_contable SET estado = 'CERRADO', cerrado_en = now()
+                WHERE empresa_id = ? AND anio = ? AND mes = ?
+                """, empresaId, anio, mes);
+        
+        auditoria.registrarEnEmpresa(empresaId, AuditoriaService.usuarioActual(),
+                "PERIODO_CERRADO", "periodo_contable", null,
+                "anio=" + anio + ", mes=" + mes);
+    }
+
+
+
+        private void validar(SolicitudPeriodoDto solicitud) {
         if (solicitud == null || solicitud.anio() == null || solicitud.mes() == null
                 || solicitud.fechaDesde() == null || solicitud.fechaHasta() == null) {
             throw new IllegalArgumentException("Todos los campos del periodo contable son obligatorios");

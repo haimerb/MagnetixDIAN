@@ -6,8 +6,12 @@ import com.magnetixdian.infrastructure.persistence.AsientoContableRepository;
 import com.magnetixdian.infrastructure.persistence.CuentaContableJpa;
 import com.magnetixdian.interfaces.dto.AsientoContableDto;
 import com.magnetixdian.interfaces.dto.BalanceComprobacionDto;
+import com.magnetixdian.interfaces.dto.EstadoFinancieroComparativoDto;
 import com.magnetixdian.interfaces.dto.EstadoFinancieroDto;
+import com.magnetixdian.interfaces.dto.EstadoFinancieroNiifDto;
+import com.magnetixdian.interfaces.dto.EstadoResultadosNiifDto;
 import com.magnetixdian.interfaces.dto.FlujoEfectivoDto;
+import com.magnetixdian.interfaces.dto.GrupoEstadoComparativoDto;
 import com.magnetixdian.interfaces.dto.MovimientoContableDto;
 import com.magnetixdian.interfaces.dto.PaginaDto;
 import com.magnetixdian.interfaces.dto.SaldoCuentaDto;
@@ -24,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -118,6 +123,80 @@ class ServicioReportesContablesTest {
     }
 
     @Test
+    void balanceGeneralNiifClasificaCorrienteYNoCorrienteYCuadraEcuacion() {
+        when(asientoRepository.findByEmpresaIdOrderByFechaDescIdDesc(1L))
+                .thenReturn(List.of(asiento2(), asiento1(), asiento0()));
+        when(servicioPlanCuentas.asegurar(1L)).thenReturn(cuentas());
+
+        EstadoFinancieroNiifDto resultado = servicio.balanceGeneralNiif(1L, LocalDate.of(2026, 3, 31));
+
+        assertEquals(new BigDecimal("1490.00"), resultado.totalActivo());
+        assertEquals(new BigDecimal("1490.00"), resultado.totalActivoCorriente());
+        assertEquals(new BigDecimal("0.00"), resultado.totalActivoNoCorriente());
+        assertEquals(new BigDecimal("190.00"), resultado.totalPasivo());
+        assertEquals(new BigDecimal("190.00"), resultado.totalPasivoCorriente());
+        assertEquals(new BigDecimal("500.00"), resultado.totalPatrimonio());
+        assertEquals(new BigDecimal("800.00"), resultado.resultadoEjercicio());
+        assertEquals(new BigDecimal("1490.00"), resultado.totalPasivoPatrimonio()
+                .add(resultado.resultadoEjercicio()));
+        assertTrue(resultado.ecuacionCuadra());
+        assertEquals(5, resultado.grupos().size());
+    }
+
+    @Test
+    void balanceGeneralComparativoDevuelvePeriodoActualYAnterior() {
+        when(asientoRepository.findByEmpresaIdOrderByFechaDescIdDesc(1L))
+                .thenReturn(List.of(asiento2(), asiento1(), asiento0()));
+        when(servicioPlanCuentas.asegurar(1L)).thenReturn(cuentas());
+
+        EstadoFinancieroComparativoDto resultado = servicio.balanceGeneralComparativo(1L,
+                null, LocalDate.of(2026, 3, 31), null, LocalDate.of(2025, 3, 31));
+
+        assertEquals(new BigDecimal("1490.00"), resultado.totalActual());
+        assertEquals(new BigDecimal("0.00"), resultado.totalComparativo());
+        GrupoEstadoComparativoDto activos = resultado.grupos().stream()
+                .filter(grupo -> "Activos".equals(grupo.nombre()))
+                .findFirst().orElseThrow();
+        assertEquals(new BigDecimal("1490.00"), activos.totalActual());
+        assertEquals(new BigDecimal("0.00"), activos.totalComparativo());
+    }
+
+    @Test
+    void estadoResultadosComparativoDevuelveUtilidadDeAmbosPeriodos() {
+        when(asientoRepository.findByEmpresaIdOrderByFechaDescIdDesc(1L))
+                .thenReturn(List.of(asiento2(), asiento1(), asiento0()));
+        when(servicioPlanCuentas.asegurar(1L)).thenReturn(cuentas());
+
+        EstadoFinancieroComparativoDto resultado = servicio.estadoResultadosComparativo(1L,
+                LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 31),
+                LocalDate.of(2025, 3, 1), LocalDate.of(2025, 3, 31));
+
+        assertEquals(new BigDecimal("800.00"), resultado.totalActual());
+        assertEquals(new BigDecimal("0.00"), resultado.totalComparativo());
+        assertEquals(2, resultado.grupos().size());
+    }
+
+    @Test
+    void estadoResultadosNiifClasificaCostoGastosYResultado() {
+        when(asientoRepository.findByEmpresaIdOrderByFechaDescIdDesc(1L))
+                .thenReturn(List.of(asientoNiif()));
+        when(servicioPlanCuentas.asegurar(1L)).thenReturn(cuentasNiif());
+
+        EstadoResultadosNiifDto resultado = servicio.estadoResultadosNiif(1L,
+                LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 31));
+
+        assertEquals(new BigDecimal("1000.00"), resultado.totalIngresos());
+        assertEquals(new BigDecimal("1000.00"), resultado.totalIngresosOperacionales());
+        assertEquals(new BigDecimal("400.00"), resultado.totalCostoVentas());
+        assertEquals(new BigDecimal("600.00"), resultado.utilidadBruta());
+        assertEquals(new BigDecimal("100.00"), resultado.totalGastosOperacionales());
+        assertEquals(new BigDecimal("500.00"), resultado.utilidadOperacional());
+        assertEquals(new BigDecimal("50.00"), resultado.totalGastosNoOperacionales());
+        assertEquals(new BigDecimal("450.00"), resultado.resultadoEjercicio());
+        assertEquals(4, resultado.grupos().size());
+    }
+
+    @Test
     void flujoEfectivoCalculaEntradasSalidasYNeto() {
         when(asientoRepository.findByEmpresaIdOrderByFechaDescIdDesc(1L))
                 .thenReturn(List.of(asiento2(), asiento1(), asiento0()));
@@ -147,6 +226,31 @@ class ServicioReportesContablesTest {
         cuentas.put("420505", cuenta("420505", "Ventas", "INGRESO", "ACREEDORA"));
         cuentas.put("610505", cuenta("610505", "Gastos", "EGRESO", "DEUDORA"));
         return cuentas;
+    }
+
+    private static Map<String, CuentaContableJpa> cuentasNiif() {
+        Map<String, CuentaContableJpa> cuentas = new LinkedHashMap<>();
+        cuentas.put("110505", cuenta("110505", "Caja", "ACTIVO", "DEUDORA"));
+        cuentas.put("130505", cuenta("130505", "Clientes", "ACTIVO", "DEUDORA"));
+        cuentas.put("413505", cuenta("413505", "Ventas", "INGRESO", "ACREEDORA"));
+        cuentas.put("519505", cuenta("519505", "Costo de ventas", "EGRESO", "DEUDORA"));
+        cuentas.put("619505", cuenta("619505", "Gastos operativos", "EGRESO", "DEUDORA"));
+        cuentas.put("729505", cuenta("729505", "Gastos no operacionales", "EGRESO", "DEUDORA"));
+        return cuentas;
+    }
+
+    private static AsientoContableJpa asientoNiif() {
+        Map<String, CuentaContableJpa> cuentas = cuentasNiif();
+        AsientoContableJpa asiento = asiento(10L, "AS-1-202603-0010", LocalDate.of(2026, 3, 15));
+        asiento.agregarLinea(linea(1, cuentas.get("130505"), "1000", "0", null, null));
+        asiento.agregarLinea(linea(2, cuentas.get("413505"), "0", "1000", null, null));
+        asiento.agregarLinea(linea(3, cuentas.get("519505"), "400", "0", null, null));
+        asiento.agregarLinea(linea(4, cuentas.get("110505"), "0", "400", null, null));
+        asiento.agregarLinea(linea(5, cuentas.get("619505"), "100", "0", null, null));
+        asiento.agregarLinea(linea(6, cuentas.get("110505"), "0", "100", null, null));
+        asiento.agregarLinea(linea(7, cuentas.get("729505"), "50", "0", null, null));
+        asiento.agregarLinea(linea(8, cuentas.get("110505"), "0", "50", null, null));
+        return asiento;
     }
 
     private static CuentaContableJpa cuenta(String codigo, String nombre, String tipo, String naturaleza) {

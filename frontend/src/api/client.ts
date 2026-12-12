@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { finalizarPeticion, iniciarPeticion } from './progreso'
+import { enqueueRequest } from '../features/pwa/OfflineQueue'
 
 const TOKEN_KEY = 'magnetixdian_token'
 const REFRESH_KEY = 'magnetixdian_refresh'
@@ -53,18 +54,26 @@ api.interceptors.request.use(
 
 let refrescoEnCurso: Promise<void> | null = null
 
-function refrescarSesion(): Promise<void> {
-  if (!refrescoEnCurso) {
-    const refresh = localStorage.getItem(REFRESH_KEY)
-    refrescoEnCurso = (async () => {
-      if (!refresh) throw new Error('Sin token de refresco')
+async function refrescarSesion(): Promise<void> {
+  if (refrescoEnCurso) {
+    return refrescoEnCurso
+  }
+
+  const refresh = localStorage.getItem(REFRESH_KEY)
+  if (!refresh) {
+    throw new Error('Sin token de refresco')
+  }
+
+  refrescoEnCurso = (async () => {
+    try {
       const { data } = await axios.post(`${API_BASE}/api/auth/refresh`, { refreshToken: refresh })
       localStorage.setItem(TOKEN_KEY, data.accessToken)
       localStorage.setItem(REFRESH_KEY, data.refreshToken)
-    })().finally(() => {
+    } finally {
       refrescoEnCurso = null
-    })
-  }
+    }
+  })()
+
   return refrescoEnCurso
 }
 
@@ -75,17 +84,37 @@ api.interceptors.response.use(
   },
   async (error) => {
     finalizarPeticion()
-    const original = error.config as { _retry?: boolean } & typeof error.config
+    const original = error.config as { _retry?: boolean; _offline?: boolean } & typeof error.config
+
+    if (!navigator.onLine && !original._offline && original.method !== 'GET') {
+      original._offline = true
+      const headers: Record<string, string> = {}
+      Object.entries(original.headers || {}).forEach(([k, v]) => {
+        if (typeof v === 'string') headers[k] = v
+      })
+      enqueueRequest(original.url || '', original.method?.toUpperCase() || 'POST', headers, original.data)
+      window.dispatchEvent(new CustomEvent(EVENTO_ERROR_API, { detail: 'Sin conexión. La solicitud se enviará cuando vuelva la conexión.' }))
+      return Promise.reject({ ...error, offline: true })
+    }
+
     if (error.response?.status === 401 && !original._retry) {
       original._retry = true
       if (localStorage.getItem(REFRESH_KEY)) {
         try {
           await refrescarSesion()
+          // Update the authorization header with the new token
+          const newToken = localStorage.getItem(TOKEN_KEY)
+          if (newToken && original.headers) {
+            original.headers.Authorization = `Bearer ${newToken}`
+          }
           return api(original)
         } catch {
           localStorage.removeItem(TOKEN_KEY)
           localStorage.removeItem(REFRESH_KEY)
-          window.location.assign('/login')
+          // Use React Router navigation instead of full reload
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent(EVENTO_SESION, { detail: { type: 'logout' } }))
+          }
           return Promise.reject(error)
         }
       }
@@ -102,7 +131,13 @@ export function session() {
   if (!token) return null
   try {
     const payload = JSON.parse(atob(token.split('.')[1]))
-    return { username: payload.sub, roles: payload.roles as string[], empresaId: null }
+    return {
+      username: payload.sub,
+      roles: payload.roles as string[],
+      empresaId: null,
+      empresas: [],
+      empresaActualId: typeof payload.empresaActualId === 'number' ? payload.empresaActualId : null,
+    }
   } catch {
     return null
   }
@@ -125,6 +160,14 @@ export type LoginResponse = {
   roles: string[]
 }
 
+export type EmpresaAcceso = {
+  id: number
+  nit: string
+  razonSocial: string
+  rolEmpresa: string
+  esPrincipal: boolean
+}
+
 export type PerfilUsuario = {
   id: number
   username: string
@@ -134,6 +177,20 @@ export type PerfilUsuario = {
   empresaId: number | null
   empresaNit: string | null
   empresaRazonSocial: string | null
+  empresas: EmpresaAcceso[]
+  empresaActualId: number | null
+}
+
+export type CambiarEmpresaRequest = {
+  empresaId: number
+}
+
+export type CambiarEmpresaResponse = {
+  accessToken: string
+  refreshToken: string
+  username: string
+  roles: string[]
+  empresaActualId: number
 }
 
 export type CargaResultado = {
@@ -538,6 +595,16 @@ export async function aceptarInvitacion(token: string, password: string) {
 
 export async function cambiarPassword(passwordActual: string, passwordNueva: string) {
   await api.post('/auth/change-password', { passwordActual, passwordNueva }, { skipGlobalError: true })
+}
+
+export async function listarMisEmpresas() {
+  const { data } = await api.get<EmpresaAcceso[]>('/auth/empresas')
+  return data
+}
+
+export async function cambiarEmpresaActual(empresaId: number) {
+  const { data } = await api.post<CambiarEmpresaResponse>('/auth/empresas/cambiar', { empresaId })
+  return data
 }
 
 export type RegistroEmpresaRequest = {
@@ -1023,6 +1090,62 @@ export type EstadoFinanciero = {
   total: number
 }
 
+export type EstadoFinancieroNiif = {
+  titulo: string
+  fechaCorte: string
+  totalActivo: number
+  totalPasivo: number
+  totalPatrimonio: number
+  totalPasivoPatrimonio: number
+  resultadoEjercicio: number
+  ecuacionCuadra: boolean
+  totalActivoCorriente: number
+  totalActivoNoCorriente: number
+  totalPasivoCorriente: number
+  totalPasivoNoCorriente: number
+  grupos: GrupoEstado[]
+}
+
+export type EstadoResultadosNiif = {
+  titulo: string
+  fechaDesde: string | null
+  fechaHasta: string | null
+  totalIngresos: number
+  totalIngresosOperacionales: number
+  totalCostoVentas: number
+  utilidadBruta: number
+  totalGastosOperacionales: number
+  utilidadOperacional: number
+  totalGastosNoOperacionales: number
+  resultadoEjercicio: number
+  grupos: GrupoEstado[]
+}
+
+export type CuentaComparativa = {
+  codigo: string
+  nombre: string
+  saldoActual: number
+  saldoComparativo: number
+}
+
+export type GrupoEstadoComparativo = {
+  nombre: string
+  cuentas: CuentaComparativa[]
+  totalActual: number
+  totalComparativo: number
+}
+
+export type EstadoFinancieroComparativo = {
+  titulo: string
+  desdeActual: string
+  hastaActual: string
+  desdeComparativo: string
+  hastaComparativo: string
+  grupos: GrupoEstadoComparativo[]
+  totalActual: number
+  totalComparativo: number
+}
+
 export type FlujoEfectivo = {
   fechaDesde: string | null
   fechaHasta: string | null
@@ -1330,6 +1453,9 @@ export type FiltrosReporteContable = {
   fechaDesde?: string
   fechaHasta?: string
   fechaCorte?: string
+  fechaComparativa?: string
+  fechaDesdeComparativa?: string
+  fechaHastaComparativa?: string
   codigoCuenta?: string
   centroCostoId?: number
   terceroId?: number
@@ -1345,7 +1471,11 @@ export type ReporteContableExportable =
   | 'auxiliares'
   | 'balance-comprobacion'
   | 'balance-general'
+  | 'balance-general-niif'
+  | 'balance-general-comparativo'
   | 'estado-resultados'
+  | 'estado-resultados-niif'
+  | 'estado-resultados-comparativo'
   | 'flujo-efectivo'
 
 function paramsReporte(filtros: FiltrosReporteContable) {
@@ -1408,11 +1538,97 @@ export async function obtenerEstadoResultados(
   return data
 }
 
+export async function obtenerEstadoResultadosNiif(
+  empresaId: number,
+  fechaDesde: string,
+  fechaHasta: string,
+) {
+  const filtros: FiltrosReporteContable = { fechaDesde, fechaHasta }
+  const { data } = await api.get<EstadoResultadosNiif>(
+    `/empresas/${empresaId}/contabilidad/reportes/estado-resultados-niif?${paramsReporte(filtros)}`,
+  )
+  return data
+}
+
+export async function obtenerBalanceGeneralNiif(empresaId: number, fechaCorte: string) {
+  const { data } = await api.get<EstadoFinancieroNiif>(
+    `/empresas/${empresaId}/contabilidad/reportes/balance-general-niif?${paramsReporte({ fechaCorte })}`,
+  )
+  return data
+}
+
+export async function obtenerBalanceGeneralComparativo(
+  empresaId: number,
+  fechaCorte: string,
+  fechaComparativa?: string,
+) {
+  const filtros: FiltrosReporteContable = { fechaCorte, fechaComparativa }
+  const { data } = await api.get<EstadoFinancieroComparativo>(
+    `/empresas/${empresaId}/contabilidad/reportes/balance-general-comparativo?${paramsReporte(filtros)}`,
+  )
+  return data
+}
+
+export async function obtenerEstadoResultadosComparativo(
+  empresaId: number,
+  fechaDesde: string,
+  fechaHasta: string,
+  fechaDesdeComparativa?: string,
+  fechaHastaComparativa?: string,
+) {
+  const filtros: FiltrosReporteContable = {
+    fechaDesde,
+    fechaHasta,
+    fechaDesdeComparativa,
+    fechaHastaComparativa,
+  }
+  const { data } = await api.get<EstadoFinancieroComparativo>(
+    `/empresas/${empresaId}/contabilidad/reportes/estado-resultados-comparativo?${paramsReporte(filtros)}`,
+  )
+  return data
+}
+
 export async function obtenerFlujoEfectivo(empresaId: number, fechaDesde: string, fechaHasta: string) {
   const filtros: FiltrosReporteContable = { fechaDesde, fechaHasta }
   const { data } = await api.get<FlujoEfectivo>(
     `/empresas/${empresaId}/contabilidad/reportes/flujo-efectivo?${paramsReporte(filtros)}`,
   )
+  return data
+}
+
+export type ArApAgingLine = {
+  id: number
+  numero: string
+  terceroId: string | null
+  terceroNombre: string | null
+  fechaEmision: string
+  fechaVencimiento: string | null
+  total: number
+  pagos: number
+  saldoPendiente: number
+  bucket: string
+  facturaPagada: boolean
+  pagoId: number | null
+}
+
+export type ArApAgingBucket = {
+  d0a30: number
+  d31a60: number
+  d61a90: number
+  d90mas: number
+  sinVencimiento: number
+  total: number
+}
+
+export type ArApAging = {
+  ar: ArApAgingLine[]
+  ap: ArApAgingLine[]
+  totalesAr: ArApAgingBucket
+  totalesAp: ArApAgingBucket
+}
+
+export async function obtenerArApAging(empresaId: number) {
+  const { data } = await api.get<ArApAging>(`/empresas/${empresaId}/contabilidad/ar-ap-aging`)
   return data
 }
 
@@ -1743,10 +1959,14 @@ export type ReenviarVerificacionResponse = {
 
 export type Invitacion = {
   id: number
+  tokenHash?: string
   email: string
+  nombre?: string | null
   empresaId: number
   rol: string
   estado: string
+  createdAt?: string | null
+  actualizadoEn?: string | null
   expiraEn: string | null
 }
 
@@ -1988,6 +2208,21 @@ export type ExistenciaInventarioErp = {
   existencia: number
   costoPromedio: number
   updatedAt: string
+}
+
+export type TrasladoInventarioErpRequest = {
+  bodegaOrigen: string
+  bodegaDestino: string
+  productoId: string
+  descripcion: string | null
+  cantidad: number
+  fecha: string
+  observaciones: string | null
+}
+
+export type TrasladoInventarioErp = {
+  salida: MovimientoInventarioErp
+  entrada: MovimientoInventarioErp
 }
 
 export type CuentaBancariaErpRequest = {
@@ -2262,6 +2497,20 @@ export async function cerrarPeriodoContable(empresaId: number, periodoId: number
   return data
 }
 
+
+export async function reabrirPeriodo(empresaId: number, periodoId: number) {
+  const { data } = await api.post<MovimientoContable>(
+    `/empresas/${empresaId}/contabilidad/periodos/${periodoId}/reapertura`
+  )
+  return data
+}
+
+    export async function cerrarPeriodoAnioMes(empresaId: number, anio: number, mes: number) {
+  const { data } = await api.post<{ mensaje: string }>(
+    `/empresas/${empresaId}/contabilidad/periodos/cerrar-anio-mes?anio=${anio}&mes=${mes}`
+  )
+  return data
+}
 export type SolicitudLineaAsiento = {
   codigoCuenta: string
   descripcion?: string
@@ -2423,6 +2672,17 @@ export async function listarExistenciasErp(empresaId: number) {
   return data
 }
 
+export async function trasladarInventarioErp(
+  empresaId: number,
+  solicitud: TrasladoInventarioErpRequest,
+) {
+  const { data } = await api.post<TrasladoInventarioErp>(
+    `/empresas/${empresaId}/erp/inventario/traslados`,
+    solicitud,
+  )
+  return data
+}
+
 export async function crearCuentaBancariaErp(
   empresaId: number,
   solicitud: CuentaBancariaErpRequest,
@@ -2534,33 +2794,162 @@ export async function listarResumenTerceros(empresaId: number, anio?: number) {
   return data
 }
 
-export type RegimenContable = {
-  codigo: string
+// ===== ANALYTICS =====
+
+export type AnalyticsKpi = {
+  id: string
   nombre: string
-  descripcion?: string | null
+  valor: number
+  unidad: string
+  icono: string
+  color: string
+  subtitulo?: string
+}
+
+export type AnalyticsWidget = {
+  id: string
+  nombre: string
+  tipo: 'KPI' | 'CHART' | 'TABLE'
+  icono: string
+  porDefecto: boolean
+  configuracion: Record<string, unknown>
+}
+
+export type AnalyticsWidgetDataPoint = {
+  label: string
+  valor: number
+}
+
+export type DashboardConfig = {
+  widgetsActivos: string[]
+  widgetsDisponibles: AnalyticsWidget[]
+}
+
+export type ReporteProgramado = {
+  id: string
+  nombre: string
+  reporte: string
+  formato: string
+  frecuencia: string
+  diaSemana?: number
+  diaMes?: number
+  hora: string
+  destinatarios: string[]
+  filtros: Record<string, unknown>
+  activo: boolean
+  creadoEn: string
+  ultimaEjecucion?: string
+}
+
+export type ReporteProgramadoRequest = {
+  nombre: string
+  reporte: string
+  formato: string
+  frecuencia: string
+  diaSemana?: number
+  diaMes?: number
+  hora: string
+  destinatarios: string[]
+  filtros: Record<string, unknown>
+}
+
+export async function obtenerKpisDashboard(empresaId: number) {
+  const { data } = await api.get<AnalyticsKpi[]>(`/empresas/${empresaId}/analytics/kpis`)
+  return data
+}
+
+export async function obtenerWidgetsDisponibles(empresaId: number) {
+  const { data } = await api.get<AnalyticsWidget[]>(`/empresas/${empresaId}/analytics/widgets`)
+  return data
+}
+
+export async function obtenerConfiguracionDashboard(empresaId: number) {
+  const { data } = await api.get<DashboardConfig>(`/empresas/${empresaId}/analytics/dashboard`)
+  return data
+}
+
+export async function guardarConfiguracionDashboard(empresaId: number, widgetsActivos: string[]) {
+  const { data } = await api.put<DashboardConfig>(`/empresas/${empresaId}/analytics/dashboard`, { widgetsActivos })
+  return data
+}
+
+export async function listarReportesProgramados(empresaId: number) {
+  const { data } = await api.get<ReporteProgramado[]>(`/empresas/${empresaId}/analytics/reportes-programados`)
+  return data
+}
+
+export async function crearReporteProgramado(empresaId: number, request: ReporteProgramadoRequest) {
+  const { data } = await api.post<ReporteProgramado>(`/empresas/${empresaId}/analytics/reportes-programados`, request)
+  return data
+}
+
+export async function eliminarReporteProgramado(empresaId: number, reporteId: string) {
+  await api.delete(`/empresas/${empresaId}/analytics/reportes-programados/${reporteId}`)
+}
+
+export async function toggleReporteProgramado(empresaId: number, reporteId: string, activo: boolean) {
+  await api.put(`/empresas/${empresaId}/analytics/reportes-programados/${reporteId}/toggle`, { activo })
+}
+
+export async function obtenerSerieFacturacion(empresaId: number, meses: number = 12) {
+  const { data } = await api.get<Record<string, AnalyticsWidgetDataPoint[]>>(`/empresas/${empresaId}/analytics/serie-facturacion`, {
+    params: { meses }
+  })
+  return data
+}
+
+export async function exportarReporteAnalytics(empresaId: number, params: {
+  reporte: string
+  formato: string
+  fechaDesde?: string
+  fechaHasta?: string
+  fechaCorte?: string
+  codigoCuenta?: string
+  centroCostoId?: number
+  terceroId?: number
+  fechaComparativa?: string
+  fechaDesdeComparativa?: string
+  fechaHastaComparativa?: string
+}): Promise<Blob> {
+  const { data } = await api.get(`/empresas/${empresaId}/analytics/exportar`, {
+    params,
+    responseType: 'blob'
+  })
+  return data
+}
+
+export type RegimenContable = {
+  id?: number
+  codigo?: string
+  nombre?: string
+  activo?: boolean
+  [key: string]: unknown
 }
 
 export type CentroCosto = {
-  id: number
-  empresaId: number
-  codigo: string
-  nombre: string
-  activo: boolean
+  id?: number
+  codigo?: string
+  nombre?: string
+  activo?: boolean
+  [key: string]: unknown
 }
 
 export type TerceroContable = {
-  id: number
-  empresaId: number
-  tipoDocumento: string
-  numeroDocumento: string
-  nombre: string
-  activo: boolean
+  id?: number
+  codigo?: string
+  nombre?: string
+  nit?: string
+  activo?: boolean
+  [key: string]: unknown
 }
 
 export type ResumenContableDto = {
-  cuenta: string
-  nombre: string
-  debe: number
-  haber: number
-  saldo: number
+  cuenta?: string
+  nombre?: string
+  tercero?: string
+  nit?: string
+  debito?: number
+  credito?: number
+  saldo?: number
+  [key: string]: unknown
 }

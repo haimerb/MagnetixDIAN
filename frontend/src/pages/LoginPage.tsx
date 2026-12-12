@@ -7,6 +7,7 @@ import Link from '@mui/material/Link'
 import Paper from '@mui/material/Paper'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
+import { alpha } from '@mui/material/styles'
 import Logo from '../components/ui/Logo'
 import { useAuth } from '../features/auth/useAuth'
 
@@ -59,7 +60,7 @@ export default function LoginPage() {
           p: 6,
           color: (t) => t.palette.common.white,
           background: (t) =>
-            `linear-gradient(150deg, ${t.palette.primary.dark}, ${t.palette.primary.main} 58%, ${t.palette.primary.light})`,
+            `linear-gradient(150deg, ${t.palette.hero.dark}, ${t.palette.hero.main})`,
         }}
       >
         <Logo size={40} variant="onDark" />
@@ -67,7 +68,7 @@ export default function LoginPage() {
           <Typography variant="h3" sx={{ color: (t) => t.palette.common.white, mb: 2 }}>
             De la venta a la factura, sin fricción
           </Typography>
-          <Typography variant="body1" sx={{ color: 'rgba(255,255,255,0.82)' }}>
+          <Typography variant="body1" sx={{ color: (t) => alpha(t.palette.common.white, 0.82) }}>
             Facture, contabilice y cumpla con la DIAN desde un solo lugar.
           </Typography>
           <Box component="ul" sx={{ mt: 4, display: 'grid', gap: 1.5, pl: 0, listStyle: 'none' }}>
@@ -87,14 +88,14 @@ export default function LoginPage() {
                     flexShrink: 0,
                   }}
                 />
-                <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.92)' }}>
+                <Typography variant="body2" sx={{ color: (t) => alpha(t.palette.common.white, 0.92) }}>
                   {b}
                 </Typography>
               </Box>
             ))}
           </Box>
         </Box>
-        <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.6)' }}>
+        <Typography variant="caption" sx={{ color: (t) => alpha(t.palette.common.white, 0.72) }}>
           ERP contable · Facturación electrónica · Exógena DIAN
         </Typography>
       </Box>

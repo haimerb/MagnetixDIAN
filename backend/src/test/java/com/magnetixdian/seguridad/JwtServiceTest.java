@@ -17,7 +17,7 @@ class JwtServiceTest {
     void emiteYValidaTokenConKidPrincipal() {
         JwtService service = new JwtService(propiedades(clave(1), "primary", "{}"));
 
-        String token = service.generarAccessToken("admin", List.of("ROLE_ADMIN"));
+        String token = service.generarAccessToken("admin", List.of("ROLE_ADMIN"), 1L);
 
         assertEquals("primary", service.extraerKeyId(token));
         assertEquals("admin", service.extraerUsername(token));
@@ -28,7 +28,7 @@ class JwtServiceTest {
     void validaTokenFirmadoConClaveSecundariaTrasRotacion() {
         String secret = clave(1);
         JwtService anterior = new JwtService(propiedades(secret, "primary", "{}"));
-        String tokenAnterior = anterior.generarAccessToken("admin", List.of("ROLE_ADMIN"));
+        String tokenAnterior = anterior.generarAccessToken("admin", List.of("ROLE_ADMIN"), 1L);
 
         JwtService rotado = new JwtService(propiedades(clave(2), "v1",
                 "{\"primary\":\"" + secret + "\"}"));
@@ -36,7 +36,7 @@ class JwtServiceTest {
         assertEquals("primary", rotado.extraerKeyId(tokenAnterior));
         assertTrue(rotado.esValido(tokenAnterior, "admin"));
 
-        String tokenNuevo = rotado.generarAccessToken("admin", List.of("ROLE_ADMIN"));
+        String tokenNuevo = rotado.generarAccessToken("admin", List.of("ROLE_ADMIN"), 1L);
         assertEquals("v1", rotado.extraerKeyId(tokenNuevo));
         assertTrue(rotado.esValido(tokenNuevo, "admin"));
     }

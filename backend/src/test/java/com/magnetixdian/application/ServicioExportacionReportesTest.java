@@ -3,8 +3,12 @@ package com.magnetixdian.application;
 import com.magnetixdian.interfaces.dto.AsientoContableDto;
 import com.magnetixdian.interfaces.dto.AsientoContableLineaDto;
 import com.magnetixdian.interfaces.dto.BalanceComprobacionDto;
+import com.magnetixdian.interfaces.dto.CuentaComparativaDto;
+import com.magnetixdian.interfaces.dto.EstadoFinancieroComparativoDto;
 import com.magnetixdian.interfaces.dto.EstadoFinancieroDto;
+import com.magnetixdian.interfaces.dto.EstadoFinancieroNiifDto;
 import com.magnetixdian.interfaces.dto.FlujoEfectivoDto;
+import com.magnetixdian.interfaces.dto.GrupoEstadoComparativoDto;
 import com.magnetixdian.interfaces.dto.GrupoEstadoDto;
 import com.magnetixdian.interfaces.dto.MovimientoContableDto;
 import com.magnetixdian.interfaces.dto.PaginaDto;
@@ -90,6 +94,37 @@ class ServicioExportacionReportesTest {
     }
 
     @Test
+    void exportaBalanceGeneralNiifXlsxYPdf() {
+        when(servicioReportes.balanceGeneralNiif(eq(1L), eq(LocalDate.of(2026, 1, 31))))
+                .thenReturn(estadoNiif());
+        assertXlsx(servicio.exportar(1L, "balance-general-niif", "xlsx", null, null,
+                LocalDate.of(2026, 1, 31), null, null, null));
+        assertPdf(servicio.exportar(1L, "balance-general-niif", "pdf", null, null,
+                LocalDate.of(2026, 1, 31), null, null, null));
+    }
+
+    @Test
+    void exportaBalanceGeneralComparativoXlsxYPdf() {
+        when(servicioReportes.balanceGeneralComparativo(eq(1L), isNull(), eq(LocalDate.of(2026, 1, 31)),
+                isNull(), eq(LocalDate.of(2025, 1, 31)))).thenReturn(estadoComparativo());
+        assertXlsx(servicio.exportar(1L, "balance-general-comparativo", "xlsx", null, null,
+                LocalDate.of(2026, 1, 31), null, null, null));
+        assertPdf(servicio.exportar(1L, "balance-general-comparativo", "pdf", null, null,
+                LocalDate.of(2026, 1, 31), null, null, null));
+    }
+
+    @Test
+    void exportaEstadoResultadosComparativoXlsxYPdf() {
+        when(servicioReportes.estadoResultadosComparativo(eq(1L), eq(LocalDate.of(2026, 1, 1)),
+                eq(LocalDate.of(2026, 1, 31)), eq(LocalDate.of(2025, 1, 1)),
+                eq(LocalDate.of(2025, 1, 31)))).thenReturn(estadoComparativo());
+        assertXlsx(servicio.exportar(1L, "estado-resultados-comparativo", "xlsx",
+                LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 31), null, null, null, null));
+        assertPdf(servicio.exportar(1L, "estado-resultados-comparativo", "pdf",
+                LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 31), null, null, null, null));
+    }
+
+    @Test
     void exportaEstadoResultadosXlsxYPdf() {
         when(servicioReportes.estadoResultados(eq(1L), any(), any())).thenReturn(estado("Estado de resultados"));
         assertXlsx(servicio.exportar(1L, "estado-resultados", "xlsx", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 31), null, null, null, null));
@@ -171,6 +206,27 @@ class ServicioExportacionReportesTest {
         GrupoEstadoDto grupo = new GrupoEstadoDto("Activos", List.of(cuenta), new BigDecimal("100.00"));
         return new EstadoFinancieroDto(titulo, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 31),
                 List.of(grupo), new BigDecimal("100.00"));
+    }
+
+    private static EstadoFinancieroNiifDto estadoNiif() {
+        SaldoCuentaDto cuenta = new SaldoCuentaDto("110505", "Caja", "ACTIVO", "DEUDORA",
+                BigDecimal.ZERO, new BigDecimal("100.00"), BigDecimal.ZERO, new BigDecimal("100.00"));
+        GrupoEstadoDto grupo = new GrupoEstadoDto("Activo corriente", List.of(cuenta), new BigDecimal("100.00"));
+        return new EstadoFinancieroNiifDto("Balance general NIIF", LocalDate.of(2026, 1, 31),
+                new BigDecimal("100.00"), BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("100.00"),
+                BigDecimal.ZERO, true, new BigDecimal("100.00"), BigDecimal.ZERO,
+                BigDecimal.ZERO, BigDecimal.ZERO, List.of(grupo));
+    }
+
+    private static EstadoFinancieroComparativoDto estadoComparativo() {
+        CuentaComparativaDto cuenta = new CuentaComparativaDto("110505", "Caja",
+                new BigDecimal("100.00"), new BigDecimal("80.00"));
+        GrupoEstadoComparativoDto grupo = new GrupoEstadoComparativoDto("Activo corriente",
+                List.of(cuenta), new BigDecimal("100.00"), new BigDecimal("80.00"));
+        return new EstadoFinancieroComparativoDto("Balance general comparativo",
+                LocalDate.of(2026, 1, 31), LocalDate.of(2026, 1, 31),
+                LocalDate.of(2025, 1, 31), LocalDate.of(2025, 1, 31),
+                List.of(grupo), new BigDecimal("100.00"), new BigDecimal("80.00"));
     }
 
     private static FlujoEfectivoDto flujo() {

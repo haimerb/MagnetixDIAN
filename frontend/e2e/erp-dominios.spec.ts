@@ -141,6 +141,14 @@ const COBROS = [
 ]
 
 async function responderDominios(page: Page) {
+  await page.route('**/api/admin/empresas', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([{ id: 1, razonSocial: 'Magnetix SAS', nit: '900123456' }]),
+    }),
+  )
+
   const responder = (ruta: string, get: unknown, post: unknown) =>
     page.route(`**/api/empresas/1/erp/${ruta}`, (route) =>
       route.fulfill({
@@ -150,10 +158,38 @@ async function responderDominios(page: Page) {
       }),
     )
 
+  await page.route('**/api/empresas/1/contabilidad/terceros', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        { id: 1, codigo: '900123456', nombre: 'Proveedor Fase 2', nit: '900123456', activo: true },
+      ]),
+    }),
+  )
   await responder('compras/ordenes', COMPRAS, COMPRAS[0])
   await responder('compras/recepciones', RECEPCIONES, RECEPCIONES[0])
   await responder('inventario/movimientos', INVENTARIO, INVENTARIO[0])
   await responder('inventario/existencias', EXISTENCIAS, EXISTENCIAS[0])
+  await page.route('**/api/empresas/1/erp/inventario/traslados', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        salida: { ...INVENTARIO[0], tipo: 'SALIDA', existenciaNueva: 25, referenciaTipo: 'TRASLADO' },
+        entrada: {
+          ...INVENTARIO[0],
+          id: 22,
+          bodega: 'Bodega secundaria',
+          tipo: 'ENTRADA',
+          existenciaAnterior: 0,
+          existenciaNueva: 5,
+          referenciaTipo: 'TRASLADO',
+          referenciaId: '21',
+        },
+      }),
+    }),
+  )
   await responder('tesoreria/movimientos', TESORERIA, TESORERIA[0])
   await responder('tesoreria/cuentas-bancarias', CUENTAS, CUENTAS[0])
   await responder('tesoreria/pagos-proveedor', PAGOS, PAGOS[0])
@@ -162,7 +198,7 @@ async function responderDominios(page: Page) {
 
 async function abrirSubmenu(page: Page) {
   await page
-    .getByRole('navigation', { name: 'Navegación principal' })
+    .getByRole('navigation', { name: 'Navegación lateral' })
     .getByRole('button', { name: 'ERP', exact: true })
     .click()
 }
@@ -184,16 +220,21 @@ test.describe('ERP · dominios', () => {
       'Exógena',
       'Integraciones',
     ]) {
-      await expect(page.getByRole('menuitem', { name: etiqueta, exact: true })).toBeVisible()
+      await expect(
+        page.getByRole('list', { name: 'Submenú ERP' }).getByRole('link', { name: etiqueta, exact: true }),
+      ).toBeVisible()
     }
   })
 
   test('Compras abre desde el menú y muestra el estado contable', async ({ page }) => {
     await abrirSubmenu(page)
-    await page.getByRole('menuitem', { name: 'Compras', exact: true }).click()
+    await page
+      .getByRole('list', { name: 'Submenú ERP' })
+      .getByRole('link', { name: 'Compras', exact: true })
+      .click()
 
     await expect(page).toHaveURL(/\/app\/erp\/compras$/)
-    await expect(page.getByRole('menu')).toHaveCount(0)
+    await expect(page.getByRole('list', { name: 'Submenú ERP' })).toHaveCount(0)
     expect(await page.evaluate(() => document.body.style.overflow)).not.toBe('hidden')
     await expect(page.getByRole('heading', { name: 'Compras', exact: true, level: 1 })).toBeVisible()
     await expect(page.getByRole('cell', { name: 'OC-2026-001' })).toBeVisible()
@@ -203,10 +244,13 @@ test.describe('ERP · dominios', () => {
 
   test('Inventario abre desde el menú y muestra movimientos de bodega', async ({ page }) => {
     await abrirSubmenu(page)
-    await page.getByRole('menuitem', { name: 'Inventario', exact: true }).click()
+    await page
+      .getByRole('list', { name: 'Submenú ERP' })
+      .getByRole('link', { name: 'Inventario', exact: true })
+      .click()
 
     await expect(page).toHaveURL(/\/app\/erp\/inventario$/)
-    await expect(page.getByRole('menu')).toHaveCount(0)
+    await expect(page.getByRole('list', { name: 'Submenú ERP' })).toHaveCount(0)
     expect(await page.evaluate(() => document.body.style.overflow)).not.toBe('hidden')
     await expect(page.getByRole('heading', { name: 'Inventario', exact: true, level: 1 })).toBeVisible()
     await expect(page.getByRole('cell', { name: 'Laptop X1' })).toBeVisible()
@@ -216,10 +260,13 @@ test.describe('ERP · dominios', () => {
 
   test('Tesorería abre desde el menú y muestra ingresos y egresos', async ({ page }) => {
     await abrirSubmenu(page)
-    await page.getByRole('menuitem', { name: 'Tesorería', exact: true }).click()
+    await page
+      .getByRole('list', { name: 'Submenú ERP' })
+      .getByRole('link', { name: 'Tesorería', exact: true })
+      .click()
 
     await expect(page).toHaveURL(/\/app\/erp\/tesoreria$/)
-    await expect(page.getByRole('menu')).toHaveCount(0)
+    await expect(page.getByRole('list', { name: 'Submenú ERP' })).toHaveCount(0)
     expect(await page.evaluate(() => document.body.style.overflow)).not.toBe('hidden')
     await expect(page.getByRole('heading', { name: 'Tesorería', exact: true, level: 1 })).toBeVisible()
     await expect(page.getByRole('cell', { name: '#5' }).first()).toBeVisible()
@@ -231,12 +278,12 @@ test.describe('ERP · dominios', () => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.getByRole('button', { name: 'Abrir menú de navegación' }).click()
     await page
-      .getByRole('list', { name: 'Navegación principal' })
+      .getByRole('navigation', { name: 'Navegación lateral' })
       .getByRole('button', { name: 'ERP', exact: true })
       .click()
     await page
       .getByRole('list', { name: 'Submenú ERP' })
-      .getByRole('button', { name: 'Tesorería', exact: true })
+      .getByRole('link', { name: 'Tesorería', exact: true })
       .click()
 
     await expect(page).toHaveURL(/\/app\/erp\/tesoreria$/)
@@ -247,7 +294,8 @@ test.describe('ERP · dominios', () => {
   test('Fase 2 · Compras crea una orden de compra', async ({ page }) => {
     await page.goto('/app/erp/compras')
     await page.getByLabel('Número', { exact: true }).fill('OC-2026-002')
-    await page.getByLabel('Proveedor', { exact: true }).fill('Proveedor Fase 2')
+    await page.getByRole('combobox', { name: 'Proveedor' }).fill('Proveedor Fase 2')
+    await page.getByRole('option', { name: /Proveedor Fase 2/ }).click()
     await page.getByRole('button', { name: 'Crear orden' }).click()
 
     await expect(page.getByText('Orden de compra OC-2026-001 creada.')).toBeVisible()
@@ -255,10 +303,23 @@ test.describe('ERP · dominios', () => {
 
   test('Fase 2 · Inventario registra una entrada', async ({ page }) => {
     await page.goto('/app/erp/inventario')
-    await page.getByLabel('Producto', { exact: true }).fill('PROD-2')
+    await page.getByRole('combobox', { name: 'Producto', exact: true }).fill('PROD-2')
+    await page.getByRole('combobox', { name: 'Producto', exact: true }).press('Enter')
     await page.getByRole('button', { name: 'Registrar movimiento' }).click()
 
     await expect(page.getByText('Movimiento ENTRADA registrado. Saldo: 30.')).toBeVisible()
+  })
+
+  test('Fase 2 · Inventario traslada existencias entre bodegas', async ({ page }) => {
+    await page.goto('/app/erp/inventario')
+    await page.getByLabel('Bodega origen').fill('Principal')
+    await page.getByLabel('Bodega destino').fill('Bodega secundaria')
+    await page.getByRole('combobox', { name: 'Producto del traslado' }).fill('PROD-2')
+    await page.getByRole('combobox', { name: 'Producto del traslado' }).press('Enter')
+    await page.getByLabel('Cantidad a trasladar').fill('5')
+    await page.getByRole('button', { name: 'Registrar traslado' }).click()
+
+    await expect(page.getByText('Traslado registrado. Saldo en Bodega secundaria: 5.')).toBeVisible()
   })
 
   test('Fase 2 · Tesorería crea cuenta, paga y cobra', async ({ page }) => {
