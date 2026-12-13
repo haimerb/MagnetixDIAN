@@ -1,6 +1,6 @@
 import { type Page } from '@playwright/test'
 import { expect, test } from './fixtures'
-import { loginAdmin, token } from './helpers'
+import { token } from './helpers'
 
 const TOKEN = token()
 
@@ -65,7 +65,13 @@ test.describe('Identidad visual y PWA', () => {
   })
 
   test('guarda la marca y refleja el manifiesto PWA', async ({ page }) => {
-    await loginAdmin(page)
+    await page.goto('/login')
+    await page.getByLabel('Usuario').fill('admin')
+    await page.getByLabel('Contraseña').fill('admin123')
+    await page.getByRole('button', { name: 'Ingresar' }).click()
+    await page.waitForURL(/\/app(?:\/.*)?$/)
+    await expect(page.getByRole('heading', { name: 'Panel Principal' })).toBeVisible()
+
     await page.goto('/app/empresa')
     await page.getByRole('tab', { name: 'Identidad visual' }).click()
 
