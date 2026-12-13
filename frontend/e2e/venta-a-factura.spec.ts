@@ -1,5 +1,6 @@
 import { type Page, type Route } from '@playwright/test'
 import { expect, test } from './fixtures'
+import { mockApi } from './helpers'
 
 function token(): string {
   const cabecera = Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64')
@@ -20,6 +21,7 @@ function responder(route: Route, cuerpo: unknown, estado = 200) {
 }
 
 async function preparar(page: Page) {
+  await mockApi(page)
   await page.addInitScript(({ valor }) => {
     localStorage.setItem('magnetixdian_token', valor)
     localStorage.setItem('magnetixdian_refresh', 'refresh-e2e')
