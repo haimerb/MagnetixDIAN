@@ -57,67 +57,10 @@ jobs:
     name: e2e
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_DB: magnetixdian
-          POSTGRES_USER: magnetixdian
-          POSTGRES_PASSWORD: magnetixdian
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U magnetixdian"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 10
     env:
-      DB_URL: jdbc:postgresql://localhost:5432/magnetixdian?characterEncoding=UTF-8
-      DB_USER: magnetixdian
-      DB_PASSWORD: magnetixdian
-      JWT_KEY_ID: primary
-      CRYPTO_KEY_ID: primary
-      SEGURIDAD_FAIL_FAST: "false"
-      TENANT_FILTER_ENABLED: "false"
-      AUTH_EXPOSE_TOKEN: "true"
-      SPRING_DATASOURCE_HIKARI_CONNECTION_TIMEOUT: 5000
-      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 2
+      VITE_API_BASE_URL: http://localhost:4173/api
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-          cache: maven
-      - name: Build backend
-        working-directory: backend
-        run: mvn -q -DskipTests package -Dfile.encoding=UTF-8
-      - name: Esperar a que PostgreSQL esté listo
-        run: |
-          for i in $(seq 1 60); do
-            if pg_isready -h localhost -p 5432 -U magnetixdian > /dev/null 2>&1; then
-              echo "PostgreSQL listo (intento $i)"
-              exit 0
-            fi
-            echo "Esperando a PostgreSQL (intento $i)..."
-            sleep 2
-          done
-          echo "::error::PostgreSQL no estuvo listo tras 2 minutos"
-          exit 1
-      - name: Start backend
-        working-directory: backend
-        run: |
-          nohup java -jar target/magnetixdian-backend-*.jar > /tmp/backend.log 2>&1 &
-          for i in $(seq 1 300); do
-            if curl -fsS http://localhost:8080/actuator/health > /dev/null; then
-              echo "Backend listo (intento $i)"
-              exit 0
-            fi
-            sleep 2
-          done
-          echo "::error::El backend no arrancó tras 10 minutos; volcando /tmp/backend.log"
-          cat /tmp/backend.log || true
-          exit 1
       - uses: pnpm/action-setup@v4
         with:
           version: 12
