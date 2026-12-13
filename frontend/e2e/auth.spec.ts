@@ -1,7 +1,11 @@
 import { expect, test } from './fixtures'
-import { loginAdmin } from './helpers'
+import { loginAdmin, mockApi } from './helpers'
 
 test.describe('Autenticación', () => {
+  test.beforeEach(async ({ page }) => {
+    await mockApi(page)
+  })
+
   test('muestra la landing pública con acceso al registro', async ({ page }) => {
     await page.goto('/')
     await expect(page.getByRole('heading', { name: 'De la venta a la factura, sin fricción' })).toBeVisible()

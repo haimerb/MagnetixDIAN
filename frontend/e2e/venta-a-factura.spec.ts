@@ -42,6 +42,9 @@ async function preparar(page: Page) {
         empresaRazonSocial: 'MagnetixDIAN SAS',
       })
     }
+    if (ruta === '/auth/empresas' && metodo === 'GET') {
+      return responder(route, [{ id: 1, razonSocial: 'MagnetixDIAN SAS', nit: '900123456' }])
+    }
     if (ruta === '/empresas/1/dian/habilitacion' && metodo === 'GET') {
       return responder(route, {
         empresaId: 1,
