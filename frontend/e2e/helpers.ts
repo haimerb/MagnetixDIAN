@@ -197,6 +197,9 @@ export async function mockApi(page: Page) {
     }
     if (ruta === '/empresas/1/integraciones/eventos' && metodo === 'GET') return responder(route, [])
     if (ruta === '/empresas/1/branding' && metodo === 'GET') return responder(route, branding())
+    if (ruta === '/auth/empresas' && metodo === 'GET') {
+      return responder(route, [{ id: 1, razonSocial: 'MagnetixDIAN SAS', nit: '900123456' }])
+    }
     if (ruta === '/admin/transmision' && metodo === 'GET') return responder(route, paginaVacia())
     if (ruta === '/admin/usuarios/paginado' && metodo === 'GET') return responder(route, paginaVacia())
     if (ruta === '/admin/empresas' && metodo === 'GET') {
@@ -207,7 +210,8 @@ export async function mockApi(page: Page) {
     if (ruta.startsWith('/admin/calendario') && metodo === 'GET') return responder(route, [])
     if (ruta.startsWith('/mediomagnetico/empresa/') && metodo === 'GET') return responder(route, [])
 
-    return responder(route, metodo === 'GET' ? [] : {})
+    // Para rutas no manejadas por este mock, pasar al siguiente handler (permite mocks específicos de prueba)
+    await route.continue()
   })
 }
 

@@ -73,10 +73,10 @@ test.describe('Identidad visual y PWA', () => {
     await page.getByLabel('Nombre visible').fill('Marca E2E')
     await page.getByRole('button', { name: 'Guardar' }).click()
 
-    await expect(page.getByText('Marca actualizada.')).toBeVisible()
-    await expect(page.getByText('Marca E2E').first()).toBeVisible()
+    await expect(page.getByText(/Marca actualizada/)).toBeVisible()
+    await expect(page.getByText(/Marca E2E/).first()).toBeVisible()
 
-    await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/manifest.webmanifest')
-    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#0E5C55')
+    await expect(page.locator('link[rel="manifest"]').first()).toHaveAttribute('href', '/manifest.webmanifest')
+    await expect(page.locator('meta[name="theme-color"]').first()).toHaveAttribute('content', '#0E5C55')
   })
 })

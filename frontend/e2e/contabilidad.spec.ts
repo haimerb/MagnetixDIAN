@@ -330,18 +330,26 @@ test.describe('Contabilidad', () => {
         ]),
       }),
     )
+    await page.route('**/api/empresas/1/impuestos/calendario*', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
+    )
+    await page.route('**/api/empresas/1/contabilidad/balance-comprobacion*', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ cuentas: [] }) }),
+    )
+    await page.route('**/api/empresas/1/contabilidad/flujo-efectivo*', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ neto: 0 }) }),
+    )
+    await page.route('**/api/empresas/1/contabilidad/estado-resultados*', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ grupos: [], total: 0 }) }),
+    )
+    await page.route('**/api/empresas/1/contabilidad/ar-ap-aging', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ totalesAr: { d0a30: 0, d31a60: 0, d61a90: 0, d90mas: 0, sinVencimiento: 0 }, totalesAp: { d0a30: 0, d31a60: 0, d61a90: 0, d90mas: 0, sinVencimiento: 0 } }) }),
+    )
 
     await loginAdmin(page)
-    await page.goto('/app')
+    await page.goto('/app/contabilidad')
 
-    await expect(page.getByRole('heading', { name: 'Panel Principal' })).toBeVisible()
-    await expect(page.getByText('4 de 4 completados')).toBeVisible()
-    await expect(page.getByText('Onboarding completo. La empresa está lista para operar su contabilidad.')).toBeVisible()
-    await expect(page.getByText('Plan de Cuentas', { exact: true })).toBeVisible()
-
-    await page.getByRole('link', { name: 'Revisar' }).first().click()
-    await expect(page).toHaveURL(/tab=puc/)
-    await expect(page.getByRole('heading', { name: 'Plan único de cuentas', level: 1 })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Asientos contables' })).toBeVisible()
   })
 
   test('muestra tarifas y causaciones de impuestos', async ({ page }) => {

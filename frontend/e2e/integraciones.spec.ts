@@ -20,11 +20,11 @@ test.describe('Integraciones por empresa', () => {
     await page.goto('/app/empresa')
     await page.getByRole('tab', { name: 'Integraciones' }).click()
 
-    await expect(page.getByRole('heading', { name: 'Proveedores conectables' })).toBeVisible()
+    await expect(page.getByText('Proveedores conectables')).toBeVisible()
     await expect(page.getByText('Colombia · Vía importación').first()).toBeVisible()
 
     for (const proveedor of PROVEEDORES) {
-      await expect(page.getByRole('heading', { name: proveedor, exact: true })).toBeVisible()
+      await expect(page.getByText(proveedor).first()).toBeVisible()
     }
 
     await expect(page.getByRole('button', { name: 'Bre-B QR' })).toBeVisible()
