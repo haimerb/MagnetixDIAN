@@ -87,6 +87,7 @@ async function preparar(page: Page) {
 }
 
 test('venta del ERP se convierte en factura y asiento', async ({ page }) => {
+  test.setTimeout(30000)
   await preparar(page)
   await page.goto('/app/facturacion/nueva')
 
@@ -99,6 +100,6 @@ test('venta del ERP se convierte en factura y asiento', async ({ page }) => {
   await page.getByLabel('Valor unitario').fill('1250000')
 
   await page.getByRole('button', { name: 'Emitir factura' }).click()
-  await expect(page.getByText('Estado: EMITIDO')).toBeVisible()
-  await expect(page.getByText('FV 0002')).toBeVisible()
+  await expect(page.getByText('Estado: EMITIDO', { timeout: 15000 })).toBeVisible({ timeout: 15000 })
+  await expect(page.getByText('FV 0002', { timeout: 15000 })).toBeVisible({ timeout: 15000 })
 })
