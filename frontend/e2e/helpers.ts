@@ -210,8 +210,9 @@ export async function mockApi(page: Page) {
     if (ruta.startsWith('/admin/calendario') && metodo === 'GET') return responder(route, [])
     if (ruta.startsWith('/mediomagnetico/empresa/') && metodo === 'GET') return responder(route, [])
 
-    // Para rutas no manejadas por este mock, pasar al siguiente handler (permite mocks específicos de prueba)
-    await route.continue()
+    // Para rutas no manejadas, devolver respuesta vacía en lugar de continuar al servidor real
+    // Esto evita que el e2e se cuelgue en CI sin backend
+    await responder(route, metodo === 'GET' ? [] : {}, 200)
   })
 }
 
