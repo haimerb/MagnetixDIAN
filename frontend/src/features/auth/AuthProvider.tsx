@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { api, clearTokens, EVENTO_SESION, saveTokens, session } from '../../api/client'
-import type { LoginResponse, PerfilUsuario, CambiarEmpresaResponse } from '../../api/client'
+import type { LoginResponse, PerfilUsuario } from '../../api/client'
 import { AuthContext } from './AuthContext'
 import type { Sesion } from './AuthContext'
 
@@ -18,50 +18,29 @@ function perfilSesion(p: PerfilUsuario): Sesion {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [sesion, setSesion] = useState<Sesion | null>(session)
-  const cargandoPerfilRef = useRef(false)
+  const [sesion, setSesion] = useState<Sesion | null>(null)
+  const inicializadoRef = useRef(false)
 
   const obtenerPerfil = useCallback(async (): Promise<Sesion | null> => {
-    if (cargandoPerfilRef.current) return null
-    cargandoPerfilRef.current = true
     try {
       const res = await api.get<PerfilUsuario>('/auth/me')
       return perfilSesion(res.data)
     } catch {
       return null
-    } finally {
-      cargandoPerfilRef.current = false
     }
   }, [])
 
   useEffect(() => {
-    const handleSesion = (e: CustomEvent) => {
-      const detail = e.detail
-      if (detail?.type === 'logout') {
-        setSesion(null)
-      }
+    // Solo cargar una vez, nunca más
+    if (inicializadoRef.current) return
+    inicializadoRef.current = true
+
+    const cargar = async () => {
+      if (!session()) return
+      const perfil = await obtenerPerfil()
+      setSesion(perfil)
     }
-
-    window.addEventListener(EVENTO_SESION, handleSesion as EventListener)
-
-    let activo = true
-
-    const cargarPerfilInicial = async () => {
-      if (!session() || cargandoPerfilRef.current) return
-      try {
-        const perfil = await obtenerPerfil()
-        if (activo) setSesion(perfil)
-      } catch {
-        if (activo) setSesion(null)
-      }
-    }
-
-    cargarPerfilInicial()
-
-    return () => {
-      activo = false
-      window.removeEventListener(EVENTO_SESION, handleSesion as EventListener)
-    }
+    cargar()
   }, [obtenerPerfil])
 
   const login = useCallback(
