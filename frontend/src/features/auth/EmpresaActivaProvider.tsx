@@ -136,7 +136,7 @@ export function EmpresaActivaProvider({ children }: { children: ReactNode }) {
     return () => {
       activo = false
     }
-  }, [sesion, empresaId, empresas.length])
+  }, [sesion, empresaId])
 
   useEffect(() => {
     let activo = true
