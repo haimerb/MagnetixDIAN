@@ -23,7 +23,7 @@ applications:
       phases:
         build:
           commands:
-            - echo "Backend deployed separately (Elastic Beanstalk/ECS/Lambda)"
+            - echo "Backend deployed separately (Elastic Beanstalk)"
       artifacts:
         baseDirectory: .
         files:

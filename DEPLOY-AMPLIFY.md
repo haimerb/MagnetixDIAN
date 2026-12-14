@@ -1,170 +1,253 @@
-# Migración a AWS Amplify + Elastic Beanstalk
+# Despliegue Multi-Ambiente: Cloudflare Workers (DEV) + AWS Amplify (STAGING/PROD) + Elastic Beanstalk
 
-## Arquitectura
-- **Frontend**: AWS Amplify (React + Vite + PWA)
-- **Backend**: AWS Elastic Beanstalk (Spring Boot + Docker)
-- **Base de datos**: Amazon RDS PostgreSQL (Multi-AZ)
-- **CDN/Cache**: CloudFront (via Amplify)
+## Arquitectura Multi-Ambiente
+
+| Entorno | Frontend | Backend | Base de Datos | Rama Git | URL |
+|---------|----------|---------|---------------|----------|-----|
+| **DEV** | Cloudflare Workers | Local/Docker Compose | Local Docker (Postgres) | `develop` | `https://magnetixdian.hbarbetti-ing.workers.dev` |
+| **STAGING** | AWS Amplify | Elastic Beanstalk (staging) | RDS PostgreSQL (staging) | `staging` | `https://staging.magnetixdian.com` / `https://staging-api.magnetixdian.com` |
+| **PROD** | AWS Amplify | Elastic Beanstalk (prod) | RDS PostgreSQL (prod Multi-AZ) | `main` | `https://magnetixdian.com` / `https://api.magnetixdian.com` |
 
 ---
 
-## 1. Preparar Base de Datos (RDS PostgreSQL)
+## 1. Preparar Ramas Git
 
 ```bash
-# Crear VPC, Subnets, Security Groups
+# Crear rama staging desde develop
+git checkout develop
+git checkout -b staging
+git push origin staging
+
+# main ya existe para producción
+git checkout main
+```
+
+---
+
+## 2. Preparar Base de Datos (RDS PostgreSQL)
+
+### STAGING
+```bash
 aws rds create-db-instance \
-  --db-instance-identifier magnetixdian-db \
-  --db-instance-class db.t3.medium \
+  --db-instance-identifier magnetixdian-staging-db \
+  --db-instance-class db.t3.small \
   --engine postgres \
   --engine-version 16.4 \
   --master-username magnetixdian \
-  --master-user-password "your-secure-password" \
-  --allocated-storage 100 \
+  --master-user-password "staging-secure-password" \
+  --allocated-storage 50 \
   --storage-type gp3 \
   --vpc-security-group-ids sg-xxxxxxxx \
   --db-subnet-group-name magnetixdian-db-subnet-group \
   --backup-retention-period 7 \
+  --deletion-protection
+```
+
+### PRODUCCIÓN (Multi-AZ)
+```bash
+aws rds create-db-instance \
+  --db-instance-identifier magnetixdian-prod-db \
+  --db-instance-class db.t3.medium \
+  --engine postgres \
+  --engine-version 16.4 \
+  --master-username magnetixdian \
+  --master-user-password "prod-secure-password" \
+  --allocated-storage 100 \
+  --storage-type gp3 \
+  --vpc-security-group-ids sg-xxxxxxxx \
+  --db-subnet-group-name magnetixdian-db-subnet-group \
+  --backup-retention-period 30 \
   --multi-az \
   --deletion-protection
 ```
 
-Obtener endpoint: `magnetixdian-db.cluster-xxx.us-east-1.rds.amazonaws.com:5432`
+---
+
+## 3. Elastic Beanstalk: Dos Entornos
+
+### STAGING
+```bash
+# Crear aplicación
+aws elasticbeanstalk create-application --application-name magnetixdian-backend-staging
+
+# Crear entorno
+aws elasticbeanstalk create-environment \
+  --application-name magnetixdian-backend-staging \
+  --environment-name magnetixdian-backend-staging \
+  --solution-stack-name "64bit Amazon Linux 2023 v4.1.0 running Docker" \
+  --option-settings file://backend/.ebextensions/01-staging-environment.config
+```
+
+### PRODUCCIÓN
+```bash
+aws elasticbeanstalk create-application --application-name magnetixdian-backend-prod
+
+aws elasticbeanstalk create-environment \
+  --application-name magnetixdian-backend-prod \
+  --environment-name magnetixdian-backend-prod \
+  --solution-stack-name "64bit Amazon Linux 2023 v4.1.0 running Docker" \
+  --option-settings file://backend/.ebextensions/01-production-environment.config
+```
+
+### Configuraciones EB (crear ambos archivos):
+
+**`backend/.ebextensions/01-staging-environment.config`**
+```yaml
+option_settings:
+  aws:elasticbeanstalk:application:environment:
+    DB_URL: jdbc:postgresql://magnetixdian-staging-db.cluster-xxx.us-east-1.rds.amazonaws.com:5432/magnetixdian?characterEncoding=UTF-8
+    DB_USER: magnetixdian
+    DB_PASSWORD: "staging-db-password"
+    JWT_SECRET: "staging-jwt-secret-base64"
+    JWT_KEY_ID: primary
+    JWT_EXPIRATION_MS: "86400000"
+    JWT_REFRESH_EXPIRATION_MS: "604800000"
+    CRYPTO_KEY: "staging-crypto-key-32-chars-min"
+    CRYPTO_KEY_ID: primary
+    FRONTEND_URL: "https://staging.magnetixdian.com"
+    CORS_ORIGINS: "https://staging.magnetixdian.com"
+    MAIL_HOST: smtp-relay.brevo.com
+    MAIL_PORT: "2525"
+    MAIL_USERNAME: "staging-mail-user"
+    MAIL_PASSWORD: "staging-mail-password"
+    MAIL_FROM: "noreply@staging.magnetixdian.com"
+    WOMPI_EVENTS_SECRET: "staging-wompi-secret"
+    MERCADOPAGO_WEBHOOK_SECRET: "staging-mp-secret"
+    SENTRY_DSN: "staging-sentry-dsn"
+    SEGURIDAD_FAIL_FAST: "true"
+    TENANT_FILTER_ENABLED: "true"
+    PAGOS_EXIGIR_FIRMA_WEBHOOK: "true"
+    INTEGRACIONES_EXIGIR_FIRMA_WEBHOOK: "true"
+    DIAN_WSDL_URL_OFICIAL: "https://vpfe.dian.gov.co/WcfDianCustomerServices.svc?wsdl"
+    SERVER_PORT: "5000"
+  aws:elasticbeanstalk:container:java:
+    JavaVersion: "17"
+    JVMOptions: "-Xms512m -Xmx1g -XX:MaxRAMPercentage=75.0"
+  aws:autoscaling:launchconfiguration:
+    InstanceType: t3.small
+  aws:autoscaling:asg:
+    MinSize: 1
+    MaxSize: 2
+```
+
+**`backend/.ebextensions/01-production-environment.config`** (ya existe, verificar que apunta a prod DB)
 
 ---
 
-## 2. Deploy Backend (Elastic Beanstalk)
-
-### Opción A: Docker (recomendado)
-```bash
-# Build y push a ECR
-aws ecr create-repository --repository-name magnetixdian-backend
-aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin 123456789.dkr.ecr.us-east-1.amazonaws.com
-
-cd backend
-docker build -t magnetixdian-backend .
-docker tag magnetixdian-backend:latest 123456789.dkr.ecr.us-east-1.amazonaws.com/magnetixdian-backend:latest
-docker push 123456789.dkr.ecr.us-east-1.amazonaws.com/magnetixdian-backend:latest
-```
-
-### Opción B: JAR directo
-```bash
-cd backend
-./mvnw clean package -Dfile.encoding=UTF-8
-# Subir target/*.jar a Elastic Beanstalk
-```
-
-### Configurar Elastic Beanstalk
-1. Crear aplicación: `magnetixdian-backend`
-2. Entorno: `magnetixdian-backend-prod`
-3. Plataforma: Docker (o Java 17 Corretto)
-4. Configurar variables de entorno en `.ebextensions/01-environment.config`
-4. Adjuntar RDS Security Group
-5. Configurar Auto Scaling (min: 2, max: 4, t3.medium)
-
-Endpoint resultante: `http://magnetixdian-backend-prod.elasticbeanstalk.com` o dominio custom
-
----
-
-## 3. Deploy Frontend (AWS Amplify)
+## 4. AWS Amplify: Dos Aplicaciones
 
 ### En Amplify Console:
-1. **Conectar repositorio** → GitHub → `haimerb/MagnetixDIAN` → rama `develop` o `main`
-2. **Configurar build**:
-   - `amplify.yml` ya está en la raíz
-   - Directorio base: `frontend`
-3. **Variables de entorno** (App Settings > Environment Variables):
+
+#### STAGING App
+1. **New app** → Host web app → GitHub → `haimerb/MagnetixDIAN`
+2. **Branch**: `staging` → **Next**
+3. **Build settings**: Detecta `amplify.yml` automáticamente
+4. **Environment variables** (App Settings > Environment variables):
+   ```
+   VITE_API_BASE_URL=https://staging-api.magnetixdian.com
+   VITE_SENTRY_DSN=https://staging-sentry-dsn@sentry.io/xxx
+   VITE_ENABLE_DEBUG=true
+   ```
+5. **Domain**: `staging.magnetixdian.com` (Amplify genera SSL)
+
+#### PRODUCTION App
+1. **New app** → Host web app → GitHub → `haimerb/MagnetixDIAN`
+2. **Branch**: `main` → **Next**
+3. **Build settings**: Detecta `amplify.yml`
+4. **Environment variables**:
    ```
    VITE_API_BASE_URL=https://api.magnetixdian.com
-   VITE_SENTRY_DSN=https://xxx@sentry.io/xxx
+   VITE_SENTRY_DSN=https://prod-sentry-dsn@sentry.io/xxx
+   VITE_GA_MEASUREMENT_ID=G-XXXXXXXXXX
+   VITE_ENABLE_DEBUG=false
    ```
-3. **Dominio personalizado** (opcional):
-   - Agregar `magnetixdian.com` y `www.magnetixdian.com`
-   - Amplify maneja SSL automáticamente
-
-### Build Spec (`amplify.yml` ya incluido):
-```yaml
-version: 1
-applications:
-  - appRoot: frontend
-    frontend:
-      phases:
-        preBuild:
-          commands:
-            - corepack enable
-            - corepack prepare pnpm@12.14.0 --activate
-            - pnpm install --frozen-lockfile
-        build:
-          commands:
-            - pnpm run build
-      artifacts:
-        baseDirectory: dist
-        files:
-          - '**/*'
-      cache:
-        paths:
-          - node_modules/**/*
-          - ~/.pnpm-store/**/*
-```
+5. **Domain**: `magnetixdian.com` + `www.magnetixdian.com` (SSL automático)
 
 ---
 
-## 4. Configurar DNS (Route 53)
+## 5. Variables de Entorno por Ambiente
 
-```
-magnetixdian.com        → ALIAS → amplifyapp.com (Amplify)
-www.magnetixdian.com    → ALIAS → amplifyapp.com (Amplify)
-api.magnetixdian.com    → ALIAS → elasticbeanstalk.com (EB)
-```
+### Frontend (Amplify Console)
 
----
+| Variable | DEV (Workers) | STAGING (Amplify) | PROD (Amplify) |
+|----------|---------------|-------------------|----------------|
+| `VITE_API_BASE_URL` | `https://dev-api.magnetixdian.com` | `https://staging-api.magnetixdian.com` | `https://api.magnetixdian.com` |
+| `VITE_SENTRY_DSN` | - | Staging DSN | Prod DSN |
+| `VITE_GA_MEASUREMENT_ID` | - | - | `G-XXXXXXXXXX` |
+| `VITE_ENABLE_DEBUG` | `true` | `true` | `false` |
 
-## 5. Configurar CORS y Variables Críticas
+### Backend (Elastic Beanstalk / Secrets Manager)
 
-### Backend (Beanstalk Environment Variables):
-```bash
-CORS_ORIGINS=https://main.d123456.amplifyapp.com,https://magnetixdian.com,https://www.magnetixdian.com
-FRONTEND_URL=https://magnetixdian.com
-```
-
-### Frontend (Amplify Environment Variables):
-```bash
-VITE_API_BASE_URL=https://api.magnetixdian.com
-```
-
----
-
-## 6. Secrets Management (AWS Secrets Manager)
-
-```bash
-# Crear secrets
-aws secretsmanager create-secret \
-  --name magnetixdian/db \
-  --secret-string '{"username":"magnetixdian","password":"xxx","host":"magnetixdian-db.cluster-xxx.us-east-1.rds.amazonaws.com","port":5432,"dbname":"magnetixdian"}'
-
-aws secretsmanager create-secret \
-  --name magnetixdian/jwt \
-  --secret-string '{"secret":"base64-secret","keyId":"primary","extraKeys":{}}'
-
-aws secretsmanager create-secret \
-  --name magnetixdian/crypto \
-  --secret-string '{"key":"32-char-key","keyId":"primary","extraKeys":{}}'
-
-# Referenciar en BeanStalk con:
-# DB_PASSWORD={{resolve:secretsmanager:magnetixdian/db:SecretString:password}}
-```
+| Secreto | STAGING | PROD |
+|---------|---------|------|
+| `DB_URL` | staging-db.cluster-xxx | prod-db.cluster-xxx |
+| `DB_PASSWORD` | staging-pass | prod-pass |
+| `JWT_SECRET` | staging-secret | prod-secret |
+| `CRYPTO_KEY` | staging-key | prod-key |
+| `WOMPI_EVENTS_SECRET` | staging | prod |
+| `MERCADOPAGO_WEBHOOK_SECRET` | staging | prod |
+| `SENTRY_DSN` | staging | prod |
+| `SEGURIDAD_FAIL_FAST` | `true` | `true` |
+| `PAGOS_EXIGIR_FIRMA_WEBHOOK` | `true` | `true` |
 
 ---
 
-## 7. CI/CD Pipeline (GitHub Actions → Amplify + EB)
+## 5. DNS (Route 53)
+
+| Registro | Tipo | Valor |
+|----------|------|-------|
+| `magnetixdian.com` | ALIAS | `xxx.amplifyapp.com` (Prod Amplify) |
+| `www.magnetixdian.com` | ALIAS | `xxx.amplifyapp.com` (Prod Amplify) |
+| `staging.magnetixdian.com` | ALIAS | `yyy.amplifyapp.com` (Staging Amplify) |
+| `api.magnetixdian.com` | ALIAS | `magnetixdian-backend-prod.elasticbeanstalk.com` |
+| `staging-api.magnetixdian.com` | ALIAS | `magnetixdian-backend-staging.elasticbeanstalk.com` |
+
+---
+
+## 6. GitHub Actions: Pipeline Multi-Ambiente
 
 `.github/workflows/deploy.yml`:
 ```yaml
-name: Deploy
+name: Deploy Multi-Env
 on:
   push:
-    branches: [main]
+    branches: [develop, staging, main]
+  pull_request:
+    branches: [staging, main]
+
 jobs:
-  frontend:
+  # Shared quality checks
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: 'pnpm', cache-dependency-path: 'frontend/pnpm-lock.yaml' }
+      - run: cd frontend && pnpm install --frozen-lockfile
+      - run: cd frontend && pnpm run lint -- --max-warnings=0
+      - run: cd frontend && pnpm run test
+      - run: cd frontend && pnpm run build
+      - run: cd backend && mvn -q clean package -Dfile.encoding=UTF-8
+
+  # Deploy DEV (Cloudflare Workers) - on develop
+  deploy-dev:
+    needs: quality
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy
+        env:
+          WRANGLER_CONFIG: wrangler.dev.toml
+
+  # Deploy STAGING (Amplify + EB) - on staging branch
+  deploy-staging:
+    needs: quality
+    if: github.ref == 'refs/heads/staging'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -173,78 +256,162 @@ jobs:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: us-east-1
-      - name: Deploy to Amplify
+      
+      - name: Deploy Frontend to Amplify Staging
         run: |
-          aws amplify start-job --app-id $AMPLIFY_APP_ID --branch-name main --job-type RELEASE
+          aws amplify start-job \
+            --app-id ${{ secrets.AMPLIFY_STAGING_APP_ID }} \
+            --branch-name staging \
+            --job-type RELEASE
+      
+      - name: Deploy Backend to EB Staging
+        run: |
+          docker build -t $ECR_REPO:staging ./backend
+          docker push $ECR_REPO:staging
+          aws elasticbeanstalk update-environment \
+            --environment-name magnetixdian-backend-staging \
+            --version-label staging-$GITHUB_SHA
 
-  backend:
+  # Deploy PRODUCTION (Amplify + EB) - on main branch
+  deploy-prod:
+    needs: quality
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    environment: production
     steps:
       - uses: actions/checkout@v4
-      - name: Build & Push Docker
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-1
+      
+      - name: Deploy Frontend to Amplify Production
         run: |
-          docker build -t $ECR_REPO:latest ./backend
-          docker push $ECR_REPO:latest
-      - name: Deploy to Elastic Beanstalk
+          aws amplify start-job \
+            --app-id ${{ secrets.AMPLIFY_PROD_APP_ID }} \
+            --branch-name main \
+            --job-type RELEASE
+      
+      - name: Deploy Backend to EB Production
         run: |
+          docker build -t $ECR_REPO:prod ./backend
+          docker push $ECR_REPO:prod
           aws elasticbeanstalk update-environment \
             --environment-name magnetixdian-backend-prod \
-            --version-label $GITHUB_SHA
+            --version-label prod-$GITHUB_SHA
 ```
 
 ---
 
-## 8. Verificación Post-Deploy
+## 7. Configuración Local (DEV) - Sin Cambios
 
 ```bash
-# Health checks
-curl https://api.magnetixdian.com/actuator/health
-curl https://magnetixdian.com
+# Levantar todo localmente
+cd docker && docker compose up -d db
+cd backend && ./mvnw spring-boot:run
+cd frontend && pnpm run dev
 
-# Logs
-aws logs tail /aws/elasticbeanstalk/magnetixdian-backend-prod --follow
-aws amplify list-jobs --app-id $APP_ID --branch-name main
+# URLs locales
+# Frontend: http://localhost:5173
+# Backend:  http://localhost:8080
+# Proxy /api → :8080 configurado en vite.config.ts
 ```
 
 ---
 
-## 9. Rollback Rápido
+## 8. Secrets Manager (AWS)
 
 ```bash
-# Frontend (Amplify)
-aws amplify start-job --app-id $APP_ID --branch-name main --job-type RELEASE --commit-id <prev-commit>
+# STAGING
+aws secretsmanager create-secret --name magnetixdian/staging/db \
+  --secret-string '{"username":"magnetixdian","password":"xxx","host":"staging-db.cluster-xxx.us-east-1.rds.amazonaws.com","port":5432,"dbname":"magnetixdian"}'
 
-# Backend (Elastic Beanstalk)
-aws elasticbeanstalk update-environment \
-  --environment-name magnetixdian-backend-prod \
-  --version-label <prev-version-label>
+aws secretsmanager create-secret --name magnetixdian/staging/jwt \
+  --secret-string '{"secret":"base64-secret","keyId":"primary","extraKeys":{}}'
+
+# PRODUCCIÓN
+aws secretsmanager create-secret --name magnetixdian/prod/db \
+  --secret-string '{"username":"magnetixdian","password":"xxx","host":"prod-db.cluster-xxx.us-east-1.rds.amazonaws.com","port":5432,"dbname":"magnetixdian"}'
+
+aws secretsmanager create-secret --name magnetixdian/prod/jwt \
+  --secret-string '{"secret":"base64-secret","keyId":"primary","extraKeys":{}}'
+```
+
+En `.ebextensions` referenciar:
+```yaml
+DB_PASSWORD: '{{resolve:secretsmanager:magnetixdian/staging/db:SecretString:password}}'
+# o para prod
+DB_PASSWORD: '{{resolve:secretsmanager:magnetixdian/prod/db:SecretString:password}}'
 ```
 
 ---
 
-## Costos Estimados (Mensual)
+## 9. Checklist de Deploy por Ambiente
 
-| Servicio | Config | Costo USD/mes |
-|----------|--------|---------------|
-| RDS PostgreSQL | db.t3.medium, Multi-AZ, 100GB gp3 | ~$180 |
-| Elastic Beanstalk | 2x t3.medium, ALB | ~$70 |
-| Amplify Hosting | 100GB transfer, 10GB storage | ~$15 |
-| Route 53 | 2 hosted zones + queries | ~$1 |
-| CloudWatch Logs | 10GB ingestion | ~$5 |
-| **Total** | | **~$271/mes** |
+### STAGING
+- [ ] Rama `staging` creada y pusheada
+- [ ] RDS Staging creado y accesible desde EB Staging SG
+- [ ] EB Staging deployado y health check verde
+- [ ] Amplify Staging app creada, rama `staging` conectada
+- [ ] Variables de entorno en Amplify Staging configuradas
+- [ ] DNS `staging.magnetixdian.com` → ALIAS Amplify Staging
+- [ ] DNS `staging-api.magnetixdian.com` → ALIAS EB Staging
+- [ ] Secrets Manager staging creados
+- [ ] Health checks: `https://staging-api.magnetixdian.com/actuator/health` + `https://staging.magnetixdian.com`
+
+### PRODUCCIÓN
+- [ ] Rama `main` protegida (requiere PR + CI verde)
+- [ ] RDS Prod Multi-AZ creado y accesible desde EB Prod SG
+- [ ] EB Prod deployado, health check verde, ASG 2-4 instancias
+- [ ] Amplify Prod app creada, rama `main` conectada
+- [ ] Variables de entorno en Amplify Prod configuradas
+- [ ] DNS `magnetixdian.com` + `www` → ALIAS Amplify Prod
+- [ ] DNS `api.magnetixdian.com` → ALIAS EB Prod
+- [ ] Secrets Manager prod creados
+- [ ] Health checks: `https://api.magnetixdian.com/actuator/health` + `https://magnetixdian.com`
+- [ ] SSL válido en ambos dominios
+- [ ] Alertas CloudWatch configuradas (CPU > 80%, RDS storage > 80%, EB health degraded)
 
 ---
 
-## Checklist Final
+## 10. Rollback Rápido
 
-- [ ] RDS PostgreSQL creado y accesible desde EB
-- [ ] Elastic Beanstalk deploy exitoso
-- [ ] Amplify build y deploy exitoso
-- [ ] DNS propagado (A/ALIAS records)
-- [ ] SSL funcionando en ambos dominios
-- [ ] CORS configurado correctamente
-- [ ] Health checks pasando (`/actuator/health`)
-- [ ] Login y flujo completo funcionando
-- [ ] Secrets en Secrets Manager
-- [ ] Backups RDS automáticos (7 días)
-- [ ] Alertas CloudWatch configuradas
+```bash
+# STAGING Frontend
+aws amplify start-job --app-id $STAGING_APP_ID --branch-name staging --job-type RELEASE --commit-id <prev-commit>
+
+# STAGING Backend
+aws elasticbeanstalk update-environment --environment-name magnetixdian-backend-staging --version-label <prev-version>
+
+# PRODUCCIÓN Frontend
+aws amplify start-job --app-id $PROD_APP_ID --branch-name main --job-type RELEASE --commit-id <prev-commit>
+
+# PRODUCCIÓN Backend
+aws elasticbeanstalk update-environment --environment-name magnetixdian-backend-prod --version-label <prev-version>
+```
+
+---
+
+## 10. Costos Estimados (Mensual)
+
+| Servicio | STAGING | PROD | Total |
+|----------|---------|------|-------|
+| RDS PostgreSQL | db.t3.small, Single-AZ, 50GB | db.t3.medium, Multi-AZ, 100GB | ~$45 + $180 = $225 |
+| Elastic Beanstalk | 1x t3.small | 2x t3.medium, ALB | ~$15 + $70 = $85 |
+| Amplify Hosting | Free Tier | Free Tier | $0 |
+| Route 53 / SSL | Incluido | Incluido | $0 |
+| **Total/mes** | **~$60** | **~$250** | **~$310** |
+
+---
+
+## Próximos Pasos
+
+1. **Crear rama `staging`** y pushear
+2. **Crear RDS Staging + Prod** en AWS Console
+3. **Crear EB Staging + Prod** con configs `.ebextensions`
+4. **Crear Amplify Staging + Prod** en Console, conectar ramas
+5. **Configurar DNS** en Route 53
+6. **Configurar Secrets Manager** para cada ambiente
+7. **Configurar GitHub Actions** con secrets AWS
+8. **Probar pipeline completo**: `develop` → DEV, `staging` → STAGING, `main` → PROD
