@@ -1,7 +1,7 @@
 import { type Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import { loginAdmin, token } from './helpers'
-import { stubAuth } from './test-helpers'
+import { stubAuth, stubBranding } from './test-helpers'
 
 const TOKEN = token()
 
@@ -117,14 +117,10 @@ const FORMATO_1125 = {
   encabezados: ['tipoDocumento', 'numeroDocumento', 'valor'],
 }
 
-async function stubAuthBranding(page: Page) {
-  await stubAuth(page)
-  await page.route('**/api/empresas/1/branding', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(BRANDING) }))
-}
-
 test.describe('Contabilidad', () => {
   test('el menú separa Contabilidad de Asentar facturación', async ({ page }) => {
-    await stubAuthBranding(page)
+    await stubAuth(page)
+    await page.route('**/api/empresas/1/branding', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(BRANDING) }))
     await page.route('**/api/empresas/1/radian/documentos*', (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
     )
@@ -145,7 +141,8 @@ test.describe('Contabilidad', () => {
 
   test('lista asientos y muestra la conciliación detallada', async ({ page }) => {
     let conciliado = false
-    await stubAuthBranding(page)
+    await stubAuth(page)
+    await page.route('**/api/empresas/1/branding', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(BRANDING) }))
     await page.route('**/api/empresas/1/contabilidad/asientos', (route) =>
       route.fulfill({
         status: 200,
@@ -179,7 +176,8 @@ test.describe('Contabilidad', () => {
   })
 
   test('muestra estados vacíos honestos en PUC y periodos', async ({ page }) => {
-    await stubAuthBranding(page)
+    await stubAuth(page)
+    await page.route('**/api/empresas/1/branding', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(BRANDING) }))
     await loginAdmin(page)
     await page.goto('/app/contabilidad?tab=puc')
     await expect(page.getByRole('heading', { name: 'Plan único de cuentas', exact: true, level: 1 })).toBeVisible()
@@ -193,7 +191,8 @@ test.describe('Contabilidad', () => {
   })
 
   test('lista activos fijos y depreciaciones en la pestaña de contabilidad', async ({ page }) => {
-    await stubAuthBranding(page)
+    await stubAuth(page)
+    await page.route('**/api/empresas/1/branding', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(BRANDING) }))
     await page.route('**/api/empresas/1/erp/activos', (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([ACTIVO]) }),
     )
@@ -211,7 +210,8 @@ test.describe('Contabilidad', () => {
 
   test('genera y valida XML exógeno del formato 1125', async ({ page }) => {
     let generado = false
-    await stubAuthBranding(page)
+    await stubAuth(page)
+    await page.route('**/api/empresas/1/branding', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(BRANDING) }))
     await page.route('**/api/empresas/1/exogena/formatos', (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([FORMATO_1125]) }),
     )
@@ -271,7 +271,8 @@ test.describe('Contabilidad', () => {
   })
 
   test('muestra onboarding y KPIs reales en el panel principal', async ({ page }) => {
-    await stubAuthBranding(page)
+    await stubAuth(page)
+    await page.route('**/api/empresas/1/branding', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(BRANDING) }))
     await page.route('**/api/empresas/1/contabilidad/asientos', (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([ASIENTO]) }),
     )
@@ -340,7 +341,8 @@ test.describe('Contabilidad', () => {
   })
 
   test('muestra tarifas y causaciones de impuestos', async ({ page }) => {
-    await stubAuthBranding(page)
+    await stubAuth(page)
+    await page.route('**/api/empresas/1/branding', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(BRANDING) }))
     await page.route('**/api/empresas/1/impuestos/tarifas*', (route) =>
       route.fulfill({
         status: 200,

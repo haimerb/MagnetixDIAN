@@ -2,19 +2,6 @@ import { expect, test } from './fixtures'
 import { loginAdmin } from './helpers'
 import { stubIntegraciones } from './test-helpers'
 
-const PROVEEDORES = [
-  'SIIGO',
-  'ALEGRA',
-  'ODOO',
-  'WORLD_OFFICE',
-  'HELISA',
-  'SHOPIFY',
-  'WOOCOMMERCE',
-  'SAP_BUSINESS_ONE',
-  'DYNAMICS_365',
-  'NETSUITE',
-]
-
 test.describe('Integraciones por empresa', () => {
   test.beforeEach(async ({ page }) => {
     await stubIntegraciones(page)
@@ -28,7 +15,7 @@ test.describe('Integraciones por empresa', () => {
     await expect(page.getByText('Proveedores conectables')).toBeVisible()
     await expect(page.getByText('Colombia · Vía importación').first()).toBeVisible()
 
-    for (const proveedor of PROVEEDORES) {
+    for (const proveedor of ['SIIGO', 'ALEGRA', 'ODOO', 'WORLD_OFFICE', 'HELISA', 'SHOPIFY', 'WOOCOMMERCE', 'SAP_BUSINESS_ONE', 'DYNAMICS_365', 'NETSUITE']) {
       await expect(page.getByText(proveedor).first()).toBeVisible()
     }
 

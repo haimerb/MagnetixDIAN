@@ -110,47 +110,10 @@ export async function stubAdmin(page: Page) {
   await page.route('**/api/admin/empresas', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: 1, razonSocial: 'MagnetixDIAN SAS', nit: '900123456' }]) }))
 }
 
-export async function stubContabilidad(page: Page) {
-  await stubAuth(page)
-  await page.route('**/api/empresas/1/contabilidad/asientos*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }))
-  await page.route('**/api/empresas/1/contabilidad/periodos', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }))
-  await page.route('**/api/empresas/1/contabilidad/puc', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }))
-  await page.route('**/api/empresas/1/contabilidad/conciliacion*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }))
-  await page.route('**/api/empresas/1/contabilidad/regimenes', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }))
-  await page.route('**/api/empresas/1/contabilidad/centros-costo', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }))
-  await page.route('**/api/empresas/1/contabilidad/terceros', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }))
-  await page.route('**/api/empresas/1/contabilidad/resumen-cuentas*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }))
-  await page.route('**/api/empresas/1/contabilidad/resumen-terceros*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }))
-  await page.route('**/api/empresas/1/impuestos/tarifas*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }))
-  await page.route('**/api/empresas/1/impuestos/causaciones*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }))
-  await page.route('**/api/empresas/1/impuestos/declaraciones*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }))
-  await page.route('**/api/empresas/1/impuestos/calendario*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }))
-  await page.route('**/api/empresas/1/impuestos/responsabilidades', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }))
-  await page.route('**/api/empresas/1/erp/activos', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }))
-  await page.route('**/api/empresas/1/erp/activos/depreciaciones', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }))
-  await page.route('**/api/empresas/1/exogena/formatos', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }))
-  await page.route('**/api/empresas/1/exogena/formatos/1125/conceptos', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }))
-  await page.route('**/api/empresas/1/exogena/1125/generar', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({}) }))
-  await page.route('**/api/empresas/1/exogena/1125/validar-xml', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({}) }))
-  await page.route('**/api/empresas/1/radian/documentos*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }))
-  await page.route('**/api/empresas/1/dian/habilitacion', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ estado: 'PRODUCCION' }) }))
-  await page.route('**/api/empresas/1/dian/test-set*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ estado: 'TEST_SET_APROBADO' }) }))
-}
-
 export async function stubERPDominios(page: Page) {
   await stubAuth(page)
   await page.route('**/api/admin/empresas', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: 1, razonSocial: 'Magnetix SAS', nit: '900123456' }]) }))
   await page.route('**/api/empresas/1/contabilidad/terceros', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: 1, codigo: '900123456', nombre: 'Proveedor Fase 2', nit: '900123456', activo: true }]) }))
-  const empty = { contenido: [], pagina: 0, tamano: 20, total: 0, totalPaginas: 0, primera: true, ultima: true }
-  await page.route('**/api/empresas/1/erp/compras/ordenes', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(empty) }))
-  await page.route('**/api/empresas/1/erp/compras/recepciones', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(empty) }))
-  await page.route('**/api/empresas/1/erp/inventario/movimientos', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(empty) }))
-  await page.route('**/api/empresas/1/erp/inventario/existencias', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(empty) }))
-  await page.route('**/api/empresas/1/erp/inventario/traslados', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(empty) }))
-  await page.route('**/api/empresas/1/erp/tesoreria/movimientos', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(empty) }))
-  await page.route('**/api/empresas/1/erp/tesoreria/cuentas-bancarias', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(empty) }))
-  await page.route('**/api/empresas/1/erp/tesoreria/pagos-proveedor', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(empty) }))
-  await page.route('**/api/empresas/1/erp/tesoreria/cobros-cliente', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(empty) }))
 }
 
 export async function stubFlujoCompleto(page: Page) {

@@ -1,34 +1,21 @@
 import { type Page } from '@playwright/test'
 import { expect, test } from './fixtures'
-import { loginAdmin, token } from './helpers'
+import { loginAdmin } from './helpers'
 import { stubAuth } from './test-helpers'
-
-const TOKEN = token()
-
-const PERFIL = {
-  id: 1,
-  username: 'admin',
-  nombre: 'Administrador',
-  email: 'admin@example.com',
-  roles: ['ROLE_ADMIN'],
-  empresaId: 1,
-  empresaNit: '900123456',
-  empresaRazonSocial: 'MagnetixDIAN SAS',
-}
 
 const BRANDING = {
   empresaId: 1,
   publicSlug: 'magnetixdian',
   displayName: 'MagnetixDIAN',
   logoUrl: null,
-  primaryColor: '#0E5C55',
-  accentColor: '#D98A2B',
+  primaryColor: '#1565c0',
+  accentColor: '#ef6c00',
   fontFamily: 'Inter',
   invoiceFooter: null,
   whatsappNumber: null,
   whatsappTemplate: null,
-  pwaThemeColor: '#0E5C55',
-  pwaBackgroundColor: '#F1F5F4',
+  pwaThemeColor: '#1565c0',
+  pwaBackgroundColor: '#ffffff',
 }
 
 const DOCUMENTO = {
@@ -55,17 +42,13 @@ const DOCUMENTO = {
 test.describe('Asentar facturación', () => {
   test.beforeEach(async ({ page }) => {
     await stubAuth(page)
-    await page.route('**/api/empresas/1/branding', (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(BRANDING) }),
-    )
+    await page.route('**/api/empresas/1/branding', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(BRANDING) }))
     await page.route('**/api/empresas/1/radian/documentos', (route) => {
       if (route.request().method() !== 'GET') return route.continue()
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify([DOCUMENTO]),
-      })
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([DOCUMENTO]) })
     })
+    await page.route('**/api/empresas/1/suscripcion', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ estado: 'ACTIVA', plan: { codigo: 'BASICO', nombre: 'Básico', precioMensual: 99000, moneda: 'COP', limiteFacturasMes: 50, limiteUsuarios: 1 }, proveedor: 'SIMULADO', referenciaExterna: 'PAY-E2E-001', periodoInicio: '2026-11-01', periodoFin: '2026-11-30', uso: { facturasMes: 0, facturasRestantes: 50, facturasExcedidas: false, usuarios: 1, usuariosRestantes: 1, usuariosExcedidos: false } }) }))
+    await page.route('**/api/empresas/1/integraciones', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }))
   })
 
   test('trae documentos de la DIAN con token', async ({ page }) => {
