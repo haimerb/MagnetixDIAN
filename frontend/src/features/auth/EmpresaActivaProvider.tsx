@@ -136,6 +136,7 @@ export function EmpresaActivaProvider({ children }: { children: ReactNode }) {
     return () => {
       activo = false
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sesion, empresaId])
 
   useEffect(() => {
