@@ -12,5 +12,3 @@ export const test = base.extend<{ apiMockAuto: void }>({
     { auto: true },
   ],
 })
-
-test.setTimeout(30000)

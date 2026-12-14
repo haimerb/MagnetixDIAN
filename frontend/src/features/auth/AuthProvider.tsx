@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { api, clearTokens, EVENTO_SESION, saveTokens, session } from '../../api/client'
-import type { LoginResponse, PerfilUsuario } from '../../api/client'
+import type { LoginResponse, PerfilUsuario, CambiarEmpresaResponse } from '../../api/client'
 import { AuthContext } from './AuthContext'
 import type { Sesion } from './AuthContext'
 

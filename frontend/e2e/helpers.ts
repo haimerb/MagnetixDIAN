@@ -36,7 +36,7 @@ const PLANES = [
     limiteUsuarios: 5,
     orden: 2,
   },
-] as const
+]
 
 export function token(): string {
   const cabecera = Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64')
@@ -126,9 +126,8 @@ export async function mockApi(page: Page) {
     const ruta = url.pathname.replace(/^\/api/, '')
     const metodo = route.request().method()
 
-    // ===== AUTH =====
     if (ruta === '/auth/login' && metodo === 'POST') {
-      const cuerpo = (route.request().postDataJSON() as { password?: string }) ?? {}
+      const cuerpo = route.request().postDataJSON() as { password?: string }
       if (cuerpo.password === 'clave-incorrecta') {
         return responder(route, { message: 'Credenciales inválidas' }, 401)
       }
@@ -159,11 +158,6 @@ export async function mockApi(page: Page) {
         enlace: null,
       })
     }
-    if (ruta === '/auth/empresas' && metodo === 'GET') {
-      return responder(route, [{ id: 1, razonSocial: 'MagnetixDIAN SAS', nit: '900123456' }])
-    }
-
-    // ===== SUSCRIPCIÓN / PAGOS =====
     if (ruta === '/planes' && metodo === 'GET') return responder(route, PLANES)
     if (ruta === '/empresas/1/suscripcion' && metodo === 'GET') {
       return responder(route, suscripcion(planCodigo))
@@ -184,8 +178,6 @@ export async function mockApi(page: Page) {
     }
     if (ruta === '/empresas/1/pagos' && metodo === 'GET') return responder(route, [])
     if (ruta === '/empresas/1/api-keys' && metodo === 'GET') return responder(route, [])
-
-    // ===== INTEGRACIONES =====
     if (ruta === '/empresas/1/integraciones' && metodo === 'GET') {
       return responder(
         route,
@@ -196,12 +188,7 @@ export async function mockApi(page: Page) {
           activo: false,
           estado: 'DESCONFIGURADO',
           configurada: false,
-          capacidades: [
-            'SYNC_CLIENTES',
-            'SYNC_PRODUCTOS',
-            'EMITIR_FACTURA',
-            'CONSULTAR_ESTADO',
-          ],
+          capacidades: ['SYNC_CLIENTES', 'SYNC_PRODUCTOS', 'EMITIR_FACTURA', 'CONSULTAR_ESTADO'],
           ultimoError: null,
           ultimaSincronizacion: null,
           webhookToken: null,
@@ -209,11 +196,10 @@ export async function mockApi(page: Page) {
       )
     }
     if (ruta === '/empresas/1/integraciones/eventos' && metodo === 'GET') return responder(route, [])
-
-    // ===== BRANDING =====
     if (ruta === '/empresas/1/branding' && metodo === 'GET') return responder(route, branding())
-
-    // ===== ADMIN =====
+    if (ruta === '/auth/empresas' && metodo === 'GET') {
+      return responder(route, [{ id: 1, razonSocial: 'MagnetixDIAN SAS', nit: '900123456' }])
+    }
     if (ruta === '/admin/transmision' && metodo === 'GET') return responder(route, paginaVacia())
     if (ruta === '/admin/usuarios/paginado' && metodo === 'GET') return responder(route, paginaVacia())
     if (ruta === '/admin/empresas' && metodo === 'GET') {
@@ -222,147 +208,16 @@ export async function mockApi(page: Page) {
     if (ruta === '/admin/empresas/paginado' && metodo === 'GET') return responder(route, paginaVacia())
     if (ruta === '/admin/auditoria' && metodo === 'GET') return responder(route, paginaVacia())
     if (ruta.startsWith('/admin/calendario') && metodo === 'GET') return responder(route, [])
+    if (ruta.startsWith('/mediomagnetico/empresa/') && metodo === 'GET') return responder(route, [])
 
-    // ===== CONTABILIDAD =====
-    if (ruta === '/empresas/1/contabilidad/asientos' && metodo === 'GET')
-      return responder(route, [])
-    if (ruta === '/empresas/1/contabilidad/periodos' && metodo === 'GET')
-      return responder(route, [])
-    if (ruta === '/empresas/1/contabilidad/puc' && metodo === 'GET')
-      return responder(route, [])
-    if (ruta === '/empresas/1/contabilidad/conciliacion*' && metodo === 'GET')
-      return responder(route, [])
-    if (ruta === '/empresas/1/contabilidad/regimenes' && metodo === 'GET')
-      return responder(route, [])
-    if (ruta === '/empresas/1/contabilidad/centros-costo' && metodo === 'GET')
-      return responder(route, [])
-    if (ruta === '/empresas/1/contabilidad/terceros' && metodo === 'GET')
-      return responder(route, [])
-    if (ruta === '/empresas/1/contabilidad/resumen-cuentas*' && metodo === 'GET')
-      return responder(route, [])
-    if (ruta === '/empresas/1/contabilidad/resumen-terceros*' && metodo === 'GET')
-      return responder(route, [])
-
-    // ===== FACTURACIÓN =====
-    if (ruta.startsWith('/facturacion/') && metodo === 'GET')
-      return responder(route, [])
-    if (ruta.startsWith('/facturacion/') && metodo === 'POST')
-      return responder(route, { exitoso: true, id: 1, numeroCompleto: 'FV 0001' })
-    if (ruta.startsWith('/facturacion/') && metodo === 'PUT') return responder(route, { exitoso: true })
-    if (ruta.startsWith('/facturacion/') && metodo === 'DELETE') return responder(route, { exitoso: true })
-
-    // ===== RADIAN / DOCUMENTOS =====
-    if (ruta.startsWith('/empresas/1/radian/documentos') && metodo === 'GET')
-      return responder(route, [])
-    if (ruta.startsWith('/empresas/1/radian/documentos') && metodo === 'POST')
-      return responder(route, { exitoso: true, id: 1 })
-    if (ruta.startsWith('/empresas/1/radian/documentos/') && metodo === 'POST')
-      return responder(route, { exitoso: true })
-
-    // ===== DIAN HABILITACIÓN =====
-    if (ruta === '/empresas/1/dian/habilitacion' && metodo === 'GET') {
-      return responder(route, {
-        empresaId: 1,
-        modo: 'ADQUIRIDO_CLIENTE',
-        estado: 'PRODUCCION',
-        resolucionNumero: 'RES-2026-001',
-        resolucionFecha: '2026-01-15',
-        prefijo: 'FV',
-        rangoDesde: 1,
-        rangoHasta: 1000,
-        testSetId: 'TS-E2E-001',
-        softwareId: 'SW-E2E',
-        notificarAdquirente: true,
-        certificadoNombre: 'certificado.p12',
-        switchoverEn: new Date().toISOString(),
-        aprobadoEn: new Date().toISOString(),
-        auditoria: [],
-      })
-    }
-    if (ruta === '/empresas/1/dian/habilitacion' && metodo === 'PUT') {
-      return responder(route, {
-        empresaId: 1,
-        modo: 'ADQUIRIDO_CLIENTE',
-        estado: 'PRODUCCION',
-        auditoria: [],
-      })
-    }
-    if (ruta.startsWith('/empresas/1/dian/test-set') && metodo === 'POST') {
-      return responder(route, {
-        testSetId: 'TS-E2E-001',
-        estado: 'TEST_SET_APROBADO',
-        total: 10,
-        aprobados: 10,
-        rechazados: 0,
-        documentos: [],
-      })
-    }
-    if (ruta.startsWith('/empresas/1/dian/test-set/') && metodo === 'GET') {
-      return responder(route, {
-        testSetId: 'TS-E2E-001',
-        estado: 'TEST_SET_APROBADO',
-        total: 10,
-        aprobados: 10,
-        rechazados: 0,
-        documentos: [],
-      })
-    }
-    if (ruta === '/empresas/1/dian/switchover' && metodo === 'POST') {
-      return responder(route, {
-        empresaId: 1,
-        modo: 'ADQUIRIDO_CLIENTE',
-        estado: 'PRODUCCION',
-        switchoverEn: new Date().toISOString(),
-        aprobadoEn: new Date().toISOString(),
-        auditoria: [],
-      })
-    }
-
-    // ===== EXÓGENA =====
-    if (ruta === '/empresas/1/exogena/formatos' && metodo === 'GET')
-      return responder(route, [])
-    if (ruta.startsWith('/empresas/1/exogena/formatos/') && metodo === 'GET')
-      return responder(route, [])
-    if (ruta.startsWith('/empresas/1/exogena/') && metodo === 'POST')
-      return responder(route, {
-        anioGravable: new Date().getFullYear(),
-        totalFormatos: 1,
-        resultados: [
-          {
-            formato: '1001',
-            descripcion: 'Principal',
-            registros: 1,
-            xml: '<Reporte/>',
-            excel: null,
-            validacion: 'VALIDADO',
-            errores: [],
-            prevalidacionOficial: false,
-          },
-        ],
-        prevalidacionOficial: false,
-      })
-    if (ruta.startsWith('/empresas/1/exogena/') && metodo === 'POST') {
-      return responder(route, { exitoso: true })
-    }
-
-    // ===== CONTABILIDAD / ASIENTOS / etc =====
-    if (ruta.startsWith('/empresas/1/contabilidad/') && metodo === 'GET')
-      return responder(route, [])
-    if (ruta.startsWith('/empresas/1/contabilidad/') && metodo === 'POST')
-      return responder(route, { exitoso: true })
-
-    // ===== IMPUESTOS =====
-    if (ruta.startsWith('/empresas/1/impuestos/') && metodo === 'GET') return responder(route, [])
-
-    // ===== FALLBACK: cualquier ruta no manejada -> respuesta vacía =====
-    await responder(route, metodo === 'GET' ? [] : {}, 200)
+    // Para rutas no manejadas por este mock, pasar al siguiente handler (permite mocks específicos de prueba)
+    await route.continue()
   })
 }
 
 export async function loginAdmin(page: Page) {
   const ip = `198.51.100.${Math.floor(Math.random() * 254) + 1}`
   await page.setExtraHTTPHeaders({ 'X-Forwarded-For': ip })
-  await mockApi(page)
   await page.goto('/login')
   await page.getByLabel('Usuario').fill('admin')
   await page.getByLabel('Contraseña').fill('admin123')
