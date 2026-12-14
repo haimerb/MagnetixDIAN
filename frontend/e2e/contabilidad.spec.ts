@@ -1,10 +1,9 @@
-import { type Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import { loginAdmin, mockApi, token } from './helpers'
 
-const TOKEN = token()
+const _TOKEN = token()
 
-const PERFIL = {
+const _PERFIL = {
   id: 1,
   username: 'admin',
   nombre: 'Administrador',
@@ -15,7 +14,7 @@ const PERFIL = {
   empresaRazonSocial: 'MagnetixDIAN SAS',
 }
 
-const BRANDING = {
+const _BRANDING = {
   empresaId: 1,
   publicSlug: 'magnetixdian',
   displayName: 'MagnetixDIAN',

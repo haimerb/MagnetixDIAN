@@ -74,7 +74,15 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Install Playwright browser
         working-directory: frontend
-        run: pnpm exec playwright install --with-deps chromium
+        run: |
+          for i in 1 2 3; do
+            if pnpm exec playwright install --with-deps chromium; then
+              exit 0
+            fi
+            echo "Playwright install failed, retrying in 10s..."
+            sleep 10
+          done
+          exit 1
       - name: Build and start preview
         working-directory: frontend
         run: |
