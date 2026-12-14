@@ -1,5 +1,6 @@
-import { type Page, type Route } from '@playwright/test'
+import { type Page } from '@playwright/test'
 import { expect, test } from './fixtures'
+import { token } from './helpers'
 
 type Opciones = {
   empresaId?: number
@@ -9,16 +10,6 @@ type Opciones = {
   fallarHabilitacion?: boolean
 }
 
-function token(empresaId: number): string {
-  const cabecera = Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64')
-  const carga = Buffer.from(JSON.stringify({
-    sub: 'admin',
-    roles: ['ROLE_ADMIN'],
-    empresaId,
-  })).toString('base64')
-  return `${cabecera}.${carga}.firma-e2e`
-}
-
 async function entrar(page: Page, empresaId = 1) {
   await page.addInitScript(({ valor }) => {
     localStorage.setItem('magnetixdian_token', valor)
@@ -26,13 +17,17 @@ async function entrar(page: Page, empresaId = 1) {
   }, { valor: token(empresaId) })
 }
 
-function responder(route: Route, cuerpo: unknown, estado = 200) {
+function responder(route: import('@playwright/test').Route, cuerpo: unknown, estado = 200) {
   return route.fulfill({
     status: estado,
     contentType: 'application/json',
     body: JSON.stringify(cuerpo),
   })
 }
+
+const PLANES = [
+  { id: 1, codigo: 'BASICO', nombre: 'Básico', descripcion: 'Plan de prueba', precioMensual: 99000, moneda: 'COP', limiteFacturasMes: 100, limiteUsuarios: 2, orden: 1 },
+]
 
 async function mockBase(page: Page, opciones: Opciones = {}) {
   const empresaId = opciones.empresaId ?? 1
@@ -56,17 +51,7 @@ async function mockBase(page: Page, opciones: Opciones = {}) {
       })
     }
     if (ruta === '/planes' && metodo === 'GET') {
-      return responder(route, [{
-        id: 1,
-        codigo: 'BASICO',
-        nombre: 'Básico',
-        descripcion: 'Plan de prueba',
-        precioMensual: 99000,
-        moneda: 'COP',
-        limiteFacturasMes: 100,
-        limiteUsuarios: 2,
-        orden: 1,
-      }])
+      return responder(route, PLANES)
     }
     if (ruta === '/pagos/checkout' && metodo === 'POST') {
       return responder(route, {
@@ -111,8 +96,17 @@ async function mockBase(page: Page, opciones: Opciones = {}) {
         auditoria: [],
       })
     }
+    if (ruta === '/empresas/1/branding' && metodo === 'GET') {
+      return responder(route, { empresaId: 1, publicSlug: 'magnetixdian', displayName: 'MagnetixDIAN', logoUrl: null, primaryColor: '#1565c0', accentColor: '#ef6c00', fontFamily: 'Inter', invoiceFooter: null, whatsappNumber: null, whatsappTemplate: null, pwaThemeColor: '#1565c0', pwaBackgroundColor: '#ffffff' })
+    }
+    if (ruta === '/empresas/1/suscripcion' && metodo === 'GET') {
+      return responder(route, { estado: 'ACTIVA', plan: { codigo: 'BASICO', nombre: 'Básico', precioMensual: 99000, moneda: 'COP', limiteFacturasMes: 50, limiteUsuarios: 1 }, proveedor: 'SIMULADO', referenciaExterna: 'PAY-E2E-001', periodoInicio: '2026-11-01', periodoFin: '2026-11-30', uso: { facturasMes: 0, facturasRestantes: 50, facturasExcedidas: false, usuarios: 1, usuariosRestantes: 1, usuariosExcedidos: false } })
+    }
+    if (ruta === '/empresas/1/integraciones' && metodo === 'GET') {
+      return responder(route, [])
+    }
 
-    return responder(route, { mensaje: 'Ruta no implementada en el mock E2E' }, 404)
+    return route.continue()
   })
 
   return { peticiones }
@@ -144,7 +138,7 @@ test.describe('Negativos ERP', () => {
 
   test('sin TEST_SET_APROBADO la emisión está bloqueada', async ({ page }) => {
     await entrar(page)
-    await mockBase(page, { estadoHabilitacion: 'BORRADOR' })
+    await mockBase(page, { estadoHabilitacion: 'BORRADO' })
     await page.goto('/app/facturacion/nueva')
     await expect(page.getByText(/Emisión bloqueada/)).toBeVisible()
     await expect(page.getByRole('button', { name: 'Emitir factura' })).toBeDisabled()
