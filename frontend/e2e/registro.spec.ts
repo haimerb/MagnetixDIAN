@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures'
+import { stubAuth } from './test-helpers'
 
 test.describe('Registro self-service', () => {
   test('la landing lleva al registro', async ({ page }) => {
@@ -9,6 +10,7 @@ test.describe('Registro self-service', () => {
   })
 
   test('crea empresa, usuario y plan gratuito', async ({ page }) => {
+    await stubAuth(page)
     const sufijo = Date.now().toString().slice(-8)
     const username = `cli${sufijo}`
 

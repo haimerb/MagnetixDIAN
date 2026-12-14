@@ -1,5 +1,6 @@
 import { expect, test } from './fixtures'
 import { loginAdmin } from './helpers'
+import { stubIntegraciones } from './test-helpers'
 
 const PROVEEDORES = [
   'SIIGO',
@@ -15,6 +16,10 @@ const PROVEEDORES = [
 ]
 
 test.describe('Integraciones por empresa', () => {
+  test.beforeEach(async ({ page }) => {
+    await stubIntegraciones(page)
+  })
+
   test('muestra los diez proveedores y el selector de métodos de pago con Bre-B', async ({ page }) => {
     await loginAdmin(page)
     await page.goto('/app/empresa')

@@ -1,5 +1,6 @@
 import { expect, test } from './fixtures'
 import { loginAdmin } from './helpers'
+import { stubAuth } from './test-helpers'
 
 const FACTURA = {
   id: 999,
@@ -43,6 +44,10 @@ const FACTURA = {
 }
 
 test.describe('Reenvío de facturas', () => {
+  test.beforeEach(async ({ page }) => {
+    await stubAuth(page)
+  })
+
   test('reenvía la factura por correo con la pasarela simulada', async ({ page }) => {
     let reenvioRecibido = false
 

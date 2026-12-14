@@ -1,49 +1,16 @@
 import { type Page, type Route } from '@playwright/test'
 import { expect, test } from './fixtures'
+import { token } from './helpers'
+import { stubAuth } from './test-helpers'
 
-function token(): string {
-  const cabecera = Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64')
-  const carga = Buffer.from(JSON.stringify({
-    sub: 'admin',
-    roles: ['ROLE_ADMIN'],
-    empresaId: 1,
-  })).toString('base64')
-  return `${cabecera}.${carga}.firma-e2e`
-}
+test('venta del ERP se convierte en factura y asiento', async ({ page }) => {
+  await stubAuth(page)
 
-function responder(route: Route, cuerpo: unknown, estado = 200) {
-  return route.fulfill({
-    status: estado,
-    contentType: 'application/json',
-    body: JSON.stringify(cuerpo),
-  })
-}
-
-async function preparar(page: Page) {
-  await page.addInitScript(({ valor }) => {
-    localStorage.setItem('magnetixdian_token', valor)
-    localStorage.setItem('magnetixdian_refresh', 'refresh-e2e')
-  }, { valor: token() })
-
-  await page.route('**/api/**', async (route) => {
-    const url = new URL(route.request().url())
-    const ruta = url.pathname.replace(/^\/api/, '')
-    const metodo = route.request().method()
-
-    if (ruta === '/auth/me' && metodo === 'GET') {
-      return responder(route, {
-        id: 1,
-        username: 'admin',
-        nombre: 'Admin',
-        email: 'admin@ejemplo.com',
-        roles: ['ROLE_ADMIN'],
-        empresaId: 1,
-        empresaNit: '900123456',
-        empresaRazonSocial: 'MagnetixDIAN SAS',
-      })
-    }
-    if (ruta === '/empresas/1/dian/habilitacion' && metodo === 'GET') {
-      return responder(route, {
+  await page.route('**/api/empresas/1/dian/habilitacion', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
         empresaId: 1,
         modo: 'ADQUIRIDO_CLIENTE',
         estado: 'PRODUCCION',
@@ -59,13 +26,17 @@ async function preparar(page: Page) {
         switchoverEn: new Date().toISOString(),
         aprobadoEn: new Date().toISOString(),
         auditoria: [],
-      })
-    }
-    if (ruta === '/facturacion/1/validar' && metodo === 'POST') {
-      return responder(route, [])
-    }
-    if (ruta === '/facturacion/1/emitir' && metodo === 'POST') {
-      return responder(route, {
+      }),
+    }),
+  )
+  await page.route('**/api/facturacion/1/validar', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
+  )
+  await page.route('**/api/facturacion/1/emitir', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
         exitoso: true,
         id: 88,
         numeroCompleto: 'FV 0002',
@@ -74,15 +45,15 @@ async function preparar(page: Page) {
         qrUrl: null,
         mensaje: 'Aceptado',
         errores: [],
-      })
-    }
+      }),
+    }),
+  )
 
-    return responder(route, { mensaje: 'Ruta no implementada en el mock E2E' }, 404)
-  })
-}
+  await page.addInitScript(({ valor }) => {
+    localStorage.setItem('magnetixdian_token', valor)
+    localStorage.setItem('magnetixdian_refresh', 'refresh-e2e')
+  }, { valor: token() })
 
-test('venta del ERP se convierte en factura y asiento', async ({ page }) => {
-  await preparar(page)
   await page.goto('/app/facturacion/nueva')
 
   await expect(page.getByRole('heading', { name: 'Nueva factura electrónica' })).toBeVisible()

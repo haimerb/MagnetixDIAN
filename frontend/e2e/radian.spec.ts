@@ -1,6 +1,7 @@
 import { type Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import { loginAdmin, token } from './helpers'
+import { stubAuth } from './test-helpers'
 
 const TOKEN = token()
 
@@ -51,42 +52,20 @@ const DOCUMENTO = {
   createdAt: '2026-11-20T10:00:00Z',
 }
 
-async function stubAutenticacion(page: Page) {
-  await page.route('**/api/auth/login', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        accessToken: TOKEN,
-        refreshToken: 'refresh-e2e',
-        username: 'admin',
-        roles: ['ROLE_ADMIN'],
-      }),
-    }),
-  )
-  await page.route('**/api/auth/me', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(PERFIL) }),
-  )
-  await page.route('**/api/empresas/1/branding', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(BRANDING) }),
-  )
-}
-
-async function stubListado(page: Page) {
-  await page.route('**/api/empresas/1/radian/documentos', (route) => {
-    if (route.request().method() !== 'GET') return route.continue()
-    return route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify([DOCUMENTO]),
-    })
-  })
-}
-
 test.describe('Asentar facturación', () => {
   test.beforeEach(async ({ page }) => {
-    await stubAutenticacion(page)
-    await stubListado(page)
+    await stubAuth(page)
+    await page.route('**/api/empresas/1/branding', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(BRANDING) }),
+    )
+    await page.route('**/api/empresas/1/radian/documentos', (route) => {
+      if (route.request().method() !== 'GET') return route.continue()
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([DOCUMENTO]),
+      })
+    })
   })
 
   test('trae documentos de la DIAN con token', async ({ page }) => {

@@ -1,5 +1,7 @@
 import { type Page, type Route } from '@playwright/test'
 import { expect, test } from './fixtures'
+import { token } from './helpers'
+import { stubAuth } from './test-helpers'
 
 type PedidoMock = {
   id: number
@@ -17,56 +19,24 @@ type PedidoMock = {
   observaciones: string | null
 }
 
-function token(): string {
-  const cabecera = Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64')
-  const carga = Buffer.from(JSON.stringify({
-    sub: 'admin',
-    roles: ['ROLE_ADMIN'],
-    empresaId: 1,
-  })).toString('base64')
-  return `${cabecera}.${carga}.firma-e2e`
-}
-
-function responder(route: Route, cuerpo: unknown, estado = 200) {
-  return route.fulfill({
-    status: estado,
-    contentType: 'application/json',
-    body: JSON.stringify(cuerpo),
-  })
-}
-
-async function preparar(page: Page) {
+test('venta ERP genera pedido, factura DIAN y deja trazabilidad', async ({ page }) => {
   const pedidos: PedidoMock[] = []
 
-  await page.addInitScript(({ valor }) => {
-    localStorage.setItem('magnetixdian_token', valor)
-    localStorage.setItem('magnetixdian_refresh', 'refresh-e2e')
-  }, { valor: token() })
+  await stubAuth(page)
 
-  await page.route('**/api/**', async (route) => {
-    const ruta = new URL(route.request().url()).pathname.replace(/^\/api/, '')
-    const metodo = route.request().method()
-
-    if (ruta === '/auth/me' && metodo === 'GET') {
-      return responder(route, {
-        id: 1,
-        username: 'admin',
-        nombre: 'Admin',
-        email: 'admin@ejemplo.com',
-        roles: ['ROLE_ADMIN'],
-        empresaId: 1,
-        empresaNit: '900123456',
-        empresaRazonSocial: 'MagnetixDIAN SAS',
-      })
-    }
-    if (ruta === '/empresas/1/contabilidad/terceros' && metodo === 'GET') {
-      return responder(route, [
-        { id: 1, codigo: '800123456', nombre: 'Cliente ERP', nit: '800123456', activo: true },
-      ])
-    }
-    if (ruta === '/empresas/1/erp/ventas/ordenes' && metodo === 'POST') {
-      const cuerpo = route.request().postDataJSON() as Record<string, unknown>
-      return responder(route, {
+  await page.route('**/api/empresas/1/contabilidad/terceros', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([{ id: 1, codigo: '800123456', nombre: 'Cliente ERP', nit: '800123456', activo: true }]),
+    }),
+  )
+  await page.route('**/api/empresas/1/erp/ventas/ordenes', (route) => {
+    const cuerpo = route.request().postDataJSON() as Record<string, unknown>
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
         id: 7,
         empresaId: 1,
         numero: cuerpo.numero,
@@ -81,43 +51,48 @@ async function preparar(page: Page) {
         observaciones: cuerpo.observaciones,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
-      })
+      }),
+    })
+  })
+  await page.route('**/api/empresas/1/erp/ventas/pedidos', (route) => {
+    if (route.request().method() === 'GET') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(pedidos) })
     }
-    if (ruta === '/empresas/1/erp/ventas/pedidos' && metodo === 'GET') {
-      return responder(route, pedidos)
-    }
-    if (ruta === '/empresas/1/erp/ventas/pedidos' && metodo === 'POST') {
-      const cuerpo = route.request().postDataJSON() as Record<string, unknown>
-      pedidos.push({
-        id: 12,
-        empresaId: 1,
-        ordenVentaId: Number(cuerpo.ordenVentaId),
-        consecutivo: String(cuerpo.numero),
-        clienteId: cuerpo.clienteId as string | null,
-        cliente: String(cuerpo.clienteNombre),
-        estado: 'BORRADOR',
-        subtotal: Number(cuerpo.subtotal),
-        impuestos: Number(cuerpo.impuestos),
-        total: Number(cuerpo.total),
-        fecha: String(cuerpo.fecha),
-        facturaDianId: null,
-        observaciones: null,
-      })
-      return responder(route, pedidos[0], 201)
-    }
-    const aprobar = ruta.match(/^\/empresas\/1\/erp\/ventas\/pedidos\/(\d+)\/aprobar$/)
-    if (aprobar && metodo === 'POST') {
-      const pedido = pedidos.find((p) => p.id === Number(aprobar[1]))
-      if (!pedido) return responder(route, { message: 'Pedido no encontrado' }, 404)
-      pedido.estado = 'APROBADO'
-      return responder(route, pedido)
-    }
-    if (ruta === '/facturacion/1/emitir' && metodo === 'POST') {
-      const cuerpo = route.request().postDataJSON() as { pedidoId?: number }
-      expect(cuerpo.pedidoId).toBe(12)
-      const pedido = pedidos.find((p) => p.id === cuerpo.pedidoId)
-      if (pedido) pedido.facturaDianId = 'FV 0002'
-      return responder(route, {
+    const cuerpo = route.request().postDataJSON() as Record<string, unknown>
+    pedidos.push({
+      id: 12,
+      empresaId: 1,
+      ordenVentaId: Number(cuerpo.ordenVentaId),
+      consecutivo: String(cuerpo.numero),
+      clienteId: cuerpo.clienteId as string | null,
+      cliente: String(cuerpo.clienteNombre),
+      estado: 'BORRADOR',
+      subtotal: Number(cuerpo.subtotal),
+      impuestos: Number(cuerpo.impuestos),
+      total: Number(cuerpo.total),
+      fecha: String(cuerpo.fecha),
+      facturaDianId: null,
+      observaciones: null,
+    })
+    return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(pedidos[0]) })
+  })
+  await page.route('**/api/empresas/1/erp/ventas/pedidos/*/aprobar', (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    const id = Number(route.request().url().split('/').pop())
+    const pedido = pedidos.find((p) => p.id === id)
+    if (!pedido) return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ message: 'Pedido no encontrado' }) })
+    pedido.estado = 'APROBADO'
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(pedido) })
+  })
+  await page.route('**/api/facturacion/1/emitir', (route) => {
+    const cuerpo = route.request().postDataJSON() as { pedidoId?: number }
+    expect(cuerpo.pedidoId).toBe(12)
+    const pedido = pedidos.find((p) => p.id === cuerpo.pedidoId)
+    if (pedido) pedido.facturaDianId = 'FV 0002'
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
         exitoso: true,
         id: 88,
         numeroCompleto: 'FV 0002',
@@ -126,15 +101,15 @@ async function preparar(page: Page) {
         qrUrl: null,
         mensaje: 'Aceptado',
         errores: [],
-      })
-    }
-
-    return responder(route, { mensaje: 'Ruta no implementada en el mock E2E' }, 404)
+      }),
+    })
   })
-}
 
-test('venta ERP genera pedido, factura DIAN y deja trazabilidad', async ({ page }) => {
-  await preparar(page)
+  await page.addInitScript(({ valor }) => {
+    localStorage.setItem('magnetixdian_token', valor)
+    localStorage.setItem('magnetixdian_refresh', 'refresh-e2e')
+  }, { valor: token() })
+
   await page.goto('/app/erp/ventas')
 
   await expect(page.getByRole('heading', { name: 'Ventas' })).toBeVisible()

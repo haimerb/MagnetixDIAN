@@ -1,7 +1,12 @@
 import { expect, test } from './fixtures'
 import { loginAdmin } from './helpers'
+import { stubSuscripcion } from './test-helpers'
 
 test.describe('Pagos con pasarela simulada', () => {
+  test.beforeEach(async ({ page }) => {
+    await stubSuscripcion(page)
+  })
+
   test('activa un plan y muestra el comprobante', async ({ page }) => {
     await loginAdmin(page)
     await page.goto('/app/suscripcion')

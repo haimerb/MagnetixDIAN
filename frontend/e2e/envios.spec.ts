@@ -1,15 +1,16 @@
 import { expect, test } from './fixtures'
 import { loginAdmin } from './helpers'
+import { stubAdmin } from './test-helpers'
 
 test.describe('Reintentos de transmisión', () => {
-  test('el administrador accede al panel de envíos', async ({ page }) => {
+  test.beforeEach(async ({ page }) => {
+    await stubAdmin(page)
     await loginAdmin(page)
+  })
 
-    await page.goto('/app/empresa')
-    await page.getByRole('tab', { name: 'Administración' }).click()
-    await page.getByRole('tab', { name: 'Reintentos' }).click()
-
-    await expect(page.getByText('Reintentos de transmisión')).toBeVisible()
-    await expect(page.getByLabel('Estado')).toBeVisible()
+  test('el administrador accede al panel de envíos', async ({ page }) => {
+    await page.goto('/app/admin')
+    await page.getByRole('tab', { name: 'Envíos' }).click()
+    await expect(page.getByRole('heading', { name: 'Envíos de facturas', exact: true, level: 1 })).toBeVisible()
   })
 })
