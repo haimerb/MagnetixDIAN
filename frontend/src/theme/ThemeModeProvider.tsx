@@ -30,6 +30,7 @@ export default function ThemeModeProvider({ children }: { children: ReactNode })
       }
     }
     const cargar = async () => {
+      if (!session()) return
       const { data: perfil } = await api.get<PerfilUsuario>('/auth/me', { skipGlobalError: true })
       let empresaId = perfil.empresaId
       if (empresaId == null && perfil.roles?.includes('ROLE_ADMIN')) {

@@ -113,7 +113,12 @@ api.interceptors.response.use(
           localStorage.removeItem(REFRESH_KEY)
           // Use React Router navigation instead of full reload
           if (typeof window !== 'undefined') {
-            window.dispatchEvent(new CustomEvent(EVENTO_SESION, { detail: { type: 'logout' } }))
+            const w = window as unknown as { __loggingOut?: boolean }
+            if (!w.__loggingOut) {
+              w.__loggingOut = true
+              window.dispatchEvent(new CustomEvent(EVENTO_SESION, { detail: { type: 'logout' } }))
+              setTimeout(() => { w.__loggingOut = false }, 1000)
+            }
           }
           return Promise.reject(error)
         }

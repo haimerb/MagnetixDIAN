@@ -23,11 +23,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const obtenerPerfil = useCallback(async (): Promise<Sesion | null> => {
     try {
-      const res = await api.get<PerfilUsuario>('/auth/me')
+      const res = await api.get<PerfilUsuario>('/auth/me', { skipGlobalError: true })
       return perfilSesion(res.data)
     } catch {
       return null
     }
+  }, [])
+
+  useEffect(() => {
+    // Escuchar eventos de logout para limpiar la sesión
+    const handleSesion = (e: CustomEvent) => {
+      if (e.detail?.type === 'logout') {
+        setSesion(null)
+      }
+    }
+    window.addEventListener(EVENTO_SESION, handleSesion as EventListener)
+    return () => window.removeEventListener(EVENTO_SESION, handleSesion as EventListener)
   }, [])
 
   useEffect(() => {
