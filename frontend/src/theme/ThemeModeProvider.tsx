@@ -13,9 +13,12 @@ export default function ThemeModeProvider({ children }: { children: ReactNode })
   const theme = useMemo(() => createAppTheme(mode, branding), [mode, branding])
 
   useEffect(() => {
-    const actualizar = () => setIntento((n) => n + 1)
-    window.addEventListener(EVENTO_SESION, actualizar)
-    return () => window.removeEventListener(EVENTO_SESION, actualizar)
+    const actualizar = (e: CustomEvent) => {
+      if (e.detail?.type === 'logout') return
+      setIntento((n) => n + 1)
+    }
+    window.addEventListener(EVENTO_SESION, actualizar as EventListener)
+    return () => window.removeEventListener(EVENTO_SESION, actualizar as EventListener)
   }, [])
 
   useEffect(() => {
