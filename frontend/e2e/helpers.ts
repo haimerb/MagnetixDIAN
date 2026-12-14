@@ -118,6 +118,37 @@ function suscripcion(planCodigo: string) {
   }
 }
 
+// Rutas que SÍ maneja el mock global (comunes a todas las páginas)
+const RUTAS_GLOBALES = new Set([
+  '/auth/login',
+  '/auth/me',
+  '/auth/refresh',
+  '/auth/logout',
+  '/auth/registro',
+  '/auth/forgot-password',
+  '/auth/empresas',
+  '/planes',
+  '/empresas/1/suscripcion',
+  '/empresas/1/pagos/checkout',
+  '/empresas/1/pagos',
+  '/empresas/1/api-keys',
+  '/empresas/1/integraciones',
+  '/empresas/1/integraciones/eventos',
+  '/empresas/1/branding',
+  '/admin/transmision',
+  '/admin/usuarios/paginado',
+  '/admin/empresas',
+  '/admin/empresas/paginado',
+  '/admin/auditoria',
+])
+
+function esRutaGlobal(ruta: string): boolean {
+  if (RUTAS_GLOBALES.has(ruta)) return true
+  if (ruta.startsWith('/admin/calendario')) return true
+  if (ruta.startsWith('/mediomagnetico/empresa/')) return true
+  return false
+}
+
 export async function mockApi(page: Page) {
   let planCodigo = 'BASICO'
 
@@ -125,6 +156,11 @@ export async function mockApi(page: Page) {
     const url = new URL(route.request().url())
     const ruta = url.pathname.replace(/^\/api/, '')
     const metodo = route.request().method()
+
+    // Solo manejar rutas globales comunes; el resto continuar para mocks específicos de test
+    if (!esRutaGlobal(ruta)) {
+      return route.continue()
+    }
 
     if (ruta === '/auth/login' && metodo === 'POST') {
       const cuerpo = route.request().postDataJSON() as { password?: string }
@@ -210,7 +246,7 @@ export async function mockApi(page: Page) {
     if (ruta.startsWith('/admin/calendario') && metodo === 'GET') return responder(route, [])
     if (ruta.startsWith('/mediomagnetico/empresa/') && metodo === 'GET') return responder(route, [])
 
-    // Para rutas no manejadas por este mock, pasar al siguiente handler (permite mocks específicos de prueba)
+    // Para cualquier otra ruta global no manejada explícitamente
     await route.continue()
   })
 }

@@ -1,6 +1,5 @@
 import { expect, test } from './fixtures'
-import { loginAdmin } from './helpers'
-import { stubAuth } from './test-helpers'
+import { loginAdmin, mockApi } from './helpers'
 
 test.describe('Autenticación', () => {
   test('muestra la landing pública con acceso al registro', async ({ page }) => {
@@ -12,7 +11,7 @@ test.describe('Autenticación', () => {
 
   test.describe('con mock de autenticación', () => {
     test.beforeEach(async ({ page }) => {
-      await stubAuth(page)
+      await mockApi(page)
     })
 
     test('muestra error con credenciales inválidas', async ({ page }) => {

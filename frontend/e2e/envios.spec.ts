@@ -1,10 +1,9 @@
 import { expect, test } from './fixtures'
-import { loginAdmin } from './helpers'
-import { stubAdmin } from './test-helpers'
+import { loginAdmin, mockApi } from './helpers'
 
 test.describe('Reintentos de transmisión', () => {
   test.beforeEach(async ({ page }) => {
-    await stubAdmin(page)
+    await mockApi(page)
     await loginAdmin(page)
   })
 
