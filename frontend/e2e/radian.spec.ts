@@ -1,33 +1,19 @@
-import { type Page } from '@playwright/test'
 import { expect, test } from './fixtures'
-import { loginAdmin, token } from './helpers'
-
-const TOKEN = token()
-
-const PERFIL = {
-  id: 1,
-  username: 'admin',
-  nombre: 'Administrador',
-  email: 'admin@example.com',
-  roles: ['ROLE_ADMIN'],
-  empresaId: 1,
-  empresaNit: '900123456',
-  empresaRazonSocial: 'MagnetixDIAN SAS',
-}
+import { loginAdmin, mockApi } from './helpers'
 
 const BRANDING = {
   empresaId: 1,
   publicSlug: 'magnetixdian',
   displayName: 'MagnetixDIAN',
   logoUrl: null,
-  primaryColor: '#0E5C55',
-  accentColor: '#D98A2B',
+  primaryColor: '#1565c0',
+  accentColor: '#ef6c00',
   fontFamily: 'Inter',
   invoiceFooter: null,
   whatsappNumber: null,
   whatsappTemplate: null,
-  pwaThemeColor: '#0E5C55',
-  pwaBackgroundColor: '#F1F5F4',
+  pwaThemeColor: '#1565c0',
+  pwaBackgroundColor: '#ffffff',
 }
 
 const DOCUMENTO = {
@@ -51,42 +37,16 @@ const DOCUMENTO = {
   createdAt: '2026-11-20T10:00:00Z',
 }
 
-async function stubAutenticacion(page: Page) {
-  await page.route('**/api/auth/login', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        accessToken: TOKEN,
-        refreshToken: 'refresh-e2e',
-        username: 'admin',
-        roles: ['ROLE_ADMIN'],
-      }),
-    }),
-  )
-  await page.route('**/api/auth/me', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(PERFIL) }),
-  )
-  await page.route('**/api/empresas/1/branding', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(BRANDING) }),
-  )
-}
-
-async function stubListado(page: Page) {
-  await page.route('**/api/empresas/1/radian/documentos', (route) => {
-    if (route.request().method() !== 'GET') return route.continue()
-    return route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify([DOCUMENTO]),
-    })
-  })
-}
-
 test.describe('Asentar facturación', () => {
   test.beforeEach(async ({ page }) => {
-    await stubAutenticacion(page)
-    await stubListado(page)
+    await page.route('**/api/empresas/1/branding', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(BRANDING) }))
+    await page.route('**/api/empresas/1/radian/documentos', (route) => {
+      if (route.request().method() !== 'GET') return route.continue()
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([DOCUMENTO]) })
+    })
+    await page.route('**/api/empresas/1/suscripcion', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ estado: 'ACTIVA', plan: { codigo: 'BASICO', nombre: 'Básico', precioMensual: 99000, moneda: 'COP', limiteFacturasMes: 50, limiteUsuarios: 1 }, proveedor: 'SIMULADO', referenciaExterna: 'PAY-E2E-001', periodoInicio: '2026-11-01', periodoFin: '2026-11-30', uso: { facturasMes: 0, facturasRestantes: 50, facturasExcedidas: false, usuarios: 1, usuariosRestantes: 1, usuariosExcedidos: false } }) }))
+    await page.route('**/api/empresas/1/integraciones', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }))
+    await mockApi(page)
   })
 
   test('trae documentos de la DIAN con token', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { api, clearTokens, EVENTO_SESION, saveTokens, session } from '../../api/client'
 import type { LoginResponse, PerfilUsuario, CambiarEmpresaResponse } from '../../api/client'
@@ -18,16 +18,40 @@ function perfilSesion(p: PerfilUsuario): Sesion {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [sesion, setSesion] = useState<Sesion | null>(session)
+  const [sesion, setSesion] = useState<Sesion | null>(null)
+  const inicializadoRef = useRef(false)
 
-  const obtenerPerfil = useCallback(
-    () => api.get<PerfilUsuario>('/auth/me').then((res) => perfilSesion(res.data)),
-    [],
-  )
+  const obtenerPerfil = useCallback(async (): Promise<Sesion | null> => {
+    try {
+      const res = await api.get<PerfilUsuario>('/auth/me', { skipGlobalError: true })
+      return perfilSesion(res.data)
+    } catch {
+      return null
+    }
+  }, [])
 
   useEffect(() => {
-    if (!session()) return
-    obtenerPerfil().then(setSesion).catch(() => undefined)
+    // Escuchar eventos de logout para limpiar la sesión
+    const handleSesion = (e: CustomEvent) => {
+      if (e.detail?.type === 'logout') {
+        setSesion(null)
+      }
+    }
+    window.addEventListener(EVENTO_SESION, handleSesion as EventListener)
+    return () => window.removeEventListener(EVENTO_SESION, handleSesion as EventListener)
+  }, [])
+
+  useEffect(() => {
+    // Solo cargar una vez, nunca más
+    if (inicializadoRef.current) return
+    inicializadoRef.current = true
+
+    const cargar = async () => {
+      if (!session()) return
+      const perfil = await obtenerPerfil()
+      setSesion(perfil)
+    }
+    cargar()
   }, [obtenerPerfil])
 
   const login = useCallback(
@@ -36,7 +60,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       saveTokens(data.accessToken, data.refreshToken)
       setSesion({ username: data.username, roles: data.roles, empresaId: null, empresas: [], empresaActualId: null })
       window.dispatchEvent(new CustomEvent(EVENTO_SESION))
-      obtenerPerfil().then(setSesion).catch(() => undefined)
+      const perfil = await obtenerPerfil().catch(() => null)
+      if (perfil) setSesion(perfil)
     },
     [obtenerPerfil],
   )
@@ -57,7 +82,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       saveTokens(data.accessToken, data.refreshToken)
       setSesion((prev) => prev ? { ...prev, empresaId: data.empresaActualId, empresaActualId: data.empresaActualId } : null)
       window.dispatchEvent(new CustomEvent(EVENTO_SESION))
-      obtenerPerfil().then(setSesion).catch(() => undefined)
+      const perfil = await obtenerPerfil().catch(() => null)
+      if (perfil) setSesion(perfil)
     },
     [obtenerPerfil],
   )

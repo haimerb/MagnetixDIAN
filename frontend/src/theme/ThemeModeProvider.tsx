@@ -13,9 +13,12 @@ export default function ThemeModeProvider({ children }: { children: ReactNode })
   const theme = useMemo(() => createAppTheme(mode, branding), [mode, branding])
 
   useEffect(() => {
-    const actualizar = () => setIntento((n) => n + 1)
-    window.addEventListener(EVENTO_SESION, actualizar)
-    return () => window.removeEventListener(EVENTO_SESION, actualizar)
+    const actualizar = (e: CustomEvent) => {
+      if (e.detail?.type === 'logout') return
+      setIntento((n) => n + 1)
+    }
+    window.addEventListener(EVENTO_SESION, actualizar as EventListener)
+    return () => window.removeEventListener(EVENTO_SESION, actualizar as EventListener)
   }, [])
 
   useEffect(() => {
@@ -27,6 +30,7 @@ export default function ThemeModeProvider({ children }: { children: ReactNode })
       }
     }
     const cargar = async () => {
+      if (!session()) return
       const { data: perfil } = await api.get<PerfilUsuario>('/auth/me', { skipGlobalError: true })
       let empresaId = perfil.empresaId
       if (empresaId == null && perfil.roles?.includes('ROLE_ADMIN')) {

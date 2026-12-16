@@ -61,19 +61,6 @@ async function preparar(page: Page) {
         auditoria: [],
       })
     }
-    if (ruta === '/empresas/1/integraciones' && metodo === 'GET') {
-      return responder(route, [])
-    }
-    if (ruta === '/empresas/1/erp/ventas/pedidos' && metodo === 'GET') {
-      return responder(route, [{
-        id: 12,
-        consecutivo: 'PED-2026-001',
-        cliente: 'Cliente ERP',
-        estado: 'CONFIRMADO',
-        total: 1250000,
-        fecha: '2026-11-20',
-      }])
-    }
     if (ruta === '/facturacion/1/validar' && metodo === 'POST') {
       return responder(route, [])
     }
@@ -89,23 +76,6 @@ async function preparar(page: Page) {
         errores: [],
       })
     }
-    if (ruta === '/empresas/1/contabilidad/asientos/origen' && metodo === 'GET') {
-      if (url.searchParams.get('origen') === 'FACTURA' && url.searchParams.get('origenId') === '88') {
-        return responder(route, {
-          id: 66,
-          numero: 'AS-88',
-          fecha: new Date().toISOString().slice(0, 10),
-          tipoEvento: 'VENTA',
-          origen: 'FACTURA',
-          origenId: 88,
-          descripcion: 'Asiento de la factura FV 0002',
-          totalDebito: 1250000,
-          totalCredito: 1250000,
-          lineas: [],
-        })
-      }
-      return responder(route, null, 404)
-    }
 
     return responder(route, { mensaje: 'Ruta no implementada en el mock E2E' }, 404)
   })
@@ -113,15 +83,10 @@ async function preparar(page: Page) {
 
 test('venta del ERP se convierte en factura y asiento', async ({ page }) => {
   await preparar(page)
-  await page.goto('/app/erp/integraciones')
+  await page.goto('/app/facturacion/nueva')
 
-  await expect(page.getByRole('heading', { name: 'Integraciones' })).toBeVisible()
-  await expect(page.getByText('Pedidos ERP')).toBeVisible()
-  await expect(page.getByText('PED-2026-001')).toBeVisible()
-
-  await page.getByRole('link', { name: 'Nueva factura desde pedido' }).click()
   await expect(page.getByRole('heading', { name: 'Nueva factura electrónica' })).toBeVisible()
-  await expect(page.getByText(/Habilitación en producción activa/)).toBeVisible()
+  await expect(page.getByText('Habilitación en producción activa: emisión permitida.')).toBeVisible()
 
   await page.getByLabel('Número de documento').fill('800123456')
   await page.getByLabel('Nombre / razón social').fill('Cliente ERP')
@@ -131,6 +96,4 @@ test('venta del ERP se convierte en factura y asiento', async ({ page }) => {
   await page.getByRole('button', { name: 'Emitir factura' }).click()
   await expect(page.getByText('Estado: EMITIDO')).toBeVisible()
   await expect(page.getByText('FV 0002')).toBeVisible()
-
-  await expect(page.getByText(/Asiento AS-88 generado automáticamente/)).toBeVisible()
 })

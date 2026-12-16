@@ -21,7 +21,7 @@ class ObligatoriedadCampo1002ReglaTest {
 
     private OperacionDatos op(String concepto, BigDecimal valorPago, BigDecimal valorNc) {
         return new OperacionDatos(1, "NIT", "900123456", 8, concepto, valorPago,
-                null, null, null, null, null, null, null, null, valorNc, false);
+                null, null, null, null, null, null, null, null, valorNc, false, null);
     }
 
     @Test

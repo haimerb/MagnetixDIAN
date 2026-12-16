@@ -1,67 +1,51 @@
-import { type Page } from '@playwright/test'
 import { expect, test } from './fixtures'
-import { loginAdmin, token } from './helpers'
-
-const TOKEN = token()
-
-const PERFIL = {
-  id: 1,
-  username: 'admin',
-  nombre: 'Administrador',
-  email: 'admin@example.com',
-  roles: ['ROLE_ADMIN'],
-  empresaId: 1,
-  empresaNit: '900123456',
-  empresaRazonSocial: 'MagnetixDIAN SAS',
-}
-
-const BRANDING = {
-  empresaId: 1,
-  publicSlug: 'magnetixdian',
-  displayName: 'MagnetixDIAN',
-  logoUrl: null,
-  primaryColor: '#0E5C55',
-  accentColor: '#D98A2B',
-  fontFamily: 'Inter',
-  invoiceFooter: null,
-  whatsappNumber: null,
-  whatsappTemplate: null,
-  pwaThemeColor: '#0E5C55',
-  pwaBackgroundColor: '#F1F5F4',
-}
-
-async function stubAutenticacion(page: Page) {
-  await page.route('**/api/auth/login', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        accessToken: TOKEN,
-        refreshToken: 'refresh-e2e',
-        username: 'admin',
-        roles: ['ROLE_ADMIN'],
-      }),
-    }),
-  )
-  await page.route('**/api/auth/me', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(PERFIL) }),
-  )
-  await page.route('**/api/empresas/1/branding', (route) => {
-    if (route.request().method() === 'PUT') {
-      const solicitud = route.request().postDataJSON() as Record<string, unknown>
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ ...BRANDING, ...solicitud }),
-      })
-    }
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(BRANDING) })
-  })
-}
+import { loginAdmin, mockApi } from './helpers'
 
 test.describe('Identidad visual y PWA', () => {
   test.beforeEach(async ({ page }) => {
-    await stubAutenticacion(page)
+    // Register test-specific routes FIRST
+    await page.route('**/api/empresas/1/branding', (route) => {
+      if (route.request().method() === 'PUT') {
+        const solicitud = route.request().postDataJSON() as Record<string, unknown>
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            empresaId: 1,
+            publicSlug: 'magnetixdian',
+            displayName: 'MagnetixDIAN',
+            logoUrl: null,
+            primaryColor: '#1565c0',
+            accentColor: '#ef6c00',
+            fontFamily: 'Inter',
+            invoiceFooter: null,
+            whatsappNumber: null,
+            whatsappTemplate: null,
+            pwaThemeColor: '#1565c0',
+            pwaBackgroundColor: '#ffffff',
+            ...solicitud
+          }),
+        })
+      }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        empresaId: 1,
+        publicSlug: 'magnetixdian',
+        displayName: 'MagnetixDIAN',
+        logoUrl: null,
+        primaryColor: '#1565c0',
+        accentColor: '#ef6c00',
+        fontFamily: 'Inter',
+        invoiceFooter: null,
+        whatsappNumber: null,
+        whatsappTemplate: null,
+        pwaThemeColor: '#1565c0',
+        pwaBackgroundColor: '#ffffff'
+      }) })
+    })
+    await page.route('**/api/empresas/1/suscripcion', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ estado: 'ACTIVA', plan: { codigo: 'BASICO', nombre: 'Básico', precioMensual: 99000, moneda: 'COP', limiteFacturasMes: 50, limiteUsuarios: 1 }, proveedor: 'SIMULADO', referenciaExterna: 'PAY-E2E-001', periodoInicio: '2026-11-01', periodoFin: '2026-11-30', uso: { facturasMes: 0, facturasRestantes: 50, facturasExcedidas: false, usuarios: 1, usuariosRestantes: 1, usuariosExcedidos: false } }) }))
+    await page.route('**/api/empresas/1/integraciones', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }))
+    // THEN call mockApi for global routes
+    await mockApi(page)
   })
 
   test('guarda la marca y refleja el manifiesto PWA', async ({ page }) => {
@@ -73,10 +57,10 @@ test.describe('Identidad visual y PWA', () => {
     await page.getByLabel('Nombre visible').fill('Marca E2E')
     await page.getByRole('button', { name: 'Guardar' }).click()
 
-    await expect(page.getByText('Marca actualizada.')).toBeVisible()
-    await expect(page.getByText('Marca E2E').first()).toBeVisible()
+    await expect(page.getByText(/Marca actualizada/)).toBeVisible()
+    await expect(page.getByText(/Marca E2E/).first()).toBeVisible()
 
-    await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/manifest.webmanifest')
-    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#0E5C55')
+    await expect(page.locator('link[rel="manifest"]').first()).toHaveAttribute('href', '/manifest.webmanifest')
+    await expect(page.locator('meta[name="theme-color"]').first()).toHaveAttribute('content', '#1565c0')
   })
 })

@@ -35,4 +35,9 @@ docs/features/
 
 # Artefactos de prueba generados
 *.pdf
-backend/.metadata/
+
+*.git-rewrite
+opencode.json
+AGENTS.md
+*.opencode
+*backend/.metadata

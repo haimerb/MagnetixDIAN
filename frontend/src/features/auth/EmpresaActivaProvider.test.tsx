@@ -8,6 +8,7 @@ vi.mock('../../api/client', () => ({
   listarMisEmpresas: vi.fn(),
   listarPeriodosContables: vi.fn(),
   cambiarEmpresaActual: vi.fn(),
+  EVENTO_SESION: 'magnetixdian:sesion',
 }))
 
 const { sesionMock } = vi.hoisted(() => ({

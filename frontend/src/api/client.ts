@@ -54,18 +54,26 @@ api.interceptors.request.use(
 
 let refrescoEnCurso: Promise<void> | null = null
 
-function refrescarSesion(): Promise<void> {
-  if (!refrescoEnCurso) {
-    const refresh = localStorage.getItem(REFRESH_KEY)
-    refrescoEnCurso = (async () => {
-      if (!refresh) throw new Error('Sin token de refresco')
+async function refrescarSesion(): Promise<void> {
+  if (refrescoEnCurso) {
+    return refrescoEnCurso
+  }
+
+  const refresh = localStorage.getItem(REFRESH_KEY)
+  if (!refresh) {
+    throw new Error('Sin token de refresco')
+  }
+
+  refrescoEnCurso = (async () => {
+    try {
       const { data } = await axios.post(`${API_BASE}/api/auth/refresh`, { refreshToken: refresh })
       localStorage.setItem(TOKEN_KEY, data.accessToken)
       localStorage.setItem(REFRESH_KEY, data.refreshToken)
-    })().finally(() => {
+    } finally {
       refrescoEnCurso = null
-    })
-  }
+    }
+  })()
+
   return refrescoEnCurso
 }
 
@@ -94,11 +102,24 @@ api.interceptors.response.use(
       if (localStorage.getItem(REFRESH_KEY)) {
         try {
           await refrescarSesion()
+          // Update the authorization header with the new token
+          const newToken = localStorage.getItem(TOKEN_KEY)
+          if (newToken && original.headers) {
+            original.headers.Authorization = `Bearer ${newToken}`
+          }
           return api(original)
         } catch {
           localStorage.removeItem(TOKEN_KEY)
           localStorage.removeItem(REFRESH_KEY)
-          window.location.assign('/login')
+          // Use React Router navigation instead of full reload
+          if (typeof window !== 'undefined') {
+            const w = window as unknown as { __loggingOut?: boolean }
+            if (!w.__loggingOut) {
+              w.__loggingOut = true
+              window.dispatchEvent(new CustomEvent(EVENTO_SESION, { detail: { type: 'logout' } }))
+              setTimeout(() => { w.__loggingOut = false }, 1000)
+            }
+          }
           return Promise.reject(error)
         }
       }

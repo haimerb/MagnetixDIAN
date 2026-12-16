@@ -11,6 +11,7 @@ import com.magnetixdian.infrastructure.persistence.OperacionRepository;
 import com.magnetixdian.infrastructure.persistence.ValidacionRepository;
 import com.magnetixdian.infrastructure.xml.GeneradorXml1001;
 import com.magnetixdian.infrastructure.xml.GeneradorXml1002;
+import com.magnetixdian.infrastructure.xml.XmlValidator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -24,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -49,6 +51,8 @@ class ServicioMedioMagneticoTest {
     @Mock
     private ServicioValidacion servicioValidacion;
     @Mock
+    private XmlValidator xmlValidator;
+    @Mock
     private GeneradorXml1001 generadorXml1001;
     @Mock
     private GeneradorXml1002 generadorXml1002;
@@ -60,7 +64,7 @@ class ServicioMedioMagneticoTest {
         servicio = new ServicioMedioMagnetico(
                 medioRepo, operacionRepo, empresaRepo, validacionRepo, detalleRepo,
                 importadorExcel, plantillaExcel, servicioValidacion,
-                generadorXml1001, generadorXml1002, new FormatoExogenaRegistry());
+                generadorXml1001, generadorXml1002, xmlValidator, new FormatoExogenaRegistry());
     }
 
     @Test
@@ -83,6 +87,7 @@ class ServicioMedioMagneticoTest {
         when(medioRepo.findById(1L)).thenReturn(Optional.of(medio));
         when(operacionRepo.findByMedioMagneticoId(1L)).thenReturn(List.of());
         when(generadorXml1001.generar(eq(medio), anyList())).thenReturn("<xml/>");
+        when(xmlValidator.validate(anyString(), anyString())).thenReturn(com.magnetixdian.infrastructure.xml.XmlValidator.ValidationResult.ok());
 
         assertEquals("<xml/>", servicio.generarXml(1L));
         verify(generadorXml1001).generar(eq(medio), anyList());

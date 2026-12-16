@@ -194,6 +194,26 @@ async function responderDominios(page: Page) {
   await responder('tesoreria/cuentas-bancarias', CUENTAS, CUENTAS[0])
   await responder('tesoreria/pagos-proveedor', PAGOS, PAGOS[0])
   await responder('tesoreria/cobros-cliente', COBROS, COBROS[0])
+
+  // Phase 2 POST routes - handled here so mockApi doesn't intercept
+  await page.route('**/api/empresas/1/erp/compras/ordenes', (route) =>
+    route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 12, empresaId: 1, compraId: 11, numero: 'OC-2026-002', fecha: '2026-11-22', bodega: 'Bodega principal', estado: 'CONTABILIZADA', total: 1000000, observaciones: null, createdAt: '2026-11-22T00:00:00Z', updatedAt: '2026-11-22T00:00:00Z', lineas: [] }) }),
+  )
+  await page.route('**/api/empresas/1/erp/inventario/movimientos', (route) =>
+    route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 22, empresaId: 1, tipo: 'ENTRADA', bodega: 'Bodega principal', productoId: 'PROD-2', descripcion: 'Producto 2', cantidad: 10, costoUnitario: 500000, costoPromedio: 500000, existenciaAnterior: 20, existenciaNueva: 30, fecha: '2026-11-22', referenciaTipo: null, referenciaId: null, estado: 'ACTIVO', observaciones: null, createdAt: '2026-11-22T00:00:00Z' }) }),
+  )
+  await page.route('**/api/empresas/1/erp/inventario/traslados', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ salida: { id: 23, empresaId: 1, tipo: 'SALIDA', bodega: 'Principal', productoId: 'PROD-2', descripcion: 'Producto 2', cantidad: 5, costoUnitario: 500000, costoPromedio: 500000, existenciaAnterior: 30, existenciaNueva: 25, fecha: '2026-11-22', referenciaTipo: 'TRASLADO', referenciaId: null, estado: 'ACTIVO', observaciones: null, createdAt: '2026-11-22T00:00:00Z' }, entrada: { id: 24, empresaId: 1, tipo: 'ENTRADA', bodega: 'Bodega secundaria', productoId: 'PROD-2', descripcion: 'Producto 2', cantidad: 5, costoUnitario: 500000, costoPromedio: 500000, existenciaAnterior: 0, existenciaNueva: 5, fecha: '2026-11-22', referenciaTipo: 'TRASLADO', referenciaId: '23', estado: 'ACTIVO', observaciones: null, createdAt: '2026-11-22T00:00:00Z' } }) }),
+  )
+  await page.route('**/api/empresas/1/erp/tesoreria/cuentas-bancarias', (route) =>
+    route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 6, empresaId: 1, banco: 'Banco Fase 2', numeroCuenta: '987654321', tipoCuenta: 'CORRIENTE', moneda: 'COP', saldo: 0, activa: true, estado: 'ACTIVA', createdAt: '2026-11-22T00:00:00Z', updatedAt: '2026-11-22T00:00:00Z' }) }),
+  )
+  await page.route('**/api/empresas/1/erp/tesoreria/pagos-proveedor', (route) =>
+    route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 5, empresaId: 1, compraId: 11, cuentaBancariaId: 6, proveedorId: '900123456', proveedorNombre: 'Proveedor Fase 2', fecha: '2026-11-22', valor: 100000, medioPago: 'TRANSFERENCIA', referencia: 'TR-003', estado: 'ACTIVO', observaciones: null, createdAt: '2026-11-22T00:00:00Z' }) }),
+  )
+  await page.route('**/api/empresas/1/erp/tesoreria/cobros-cliente', (route) =>
+    route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 6, empresaId: 1, pedidoId: 3, cuentaBancariaId: 6, clienteId: '800123456', clienteNombre: 'Cliente Fase 2', fecha: '2026-11-22', valor: 50000, medioPago: 'TRANSFERENCIA', referencia: 'TR-004', estado: 'ACTIVO', observaciones: null, createdAt: '2026-11-22T00:00:00Z' }) }),
+  )
 }
 
 async function abrirSubmenu(page: Page) {
@@ -206,6 +226,7 @@ async function abrirSubmenu(page: Page) {
 test.describe('ERP · dominios', () => {
   test.beforeEach(async ({ page }) => {
     await responderDominios(page)
+    await mockApi(page)
     await loginAdmin(page)
   })
 
