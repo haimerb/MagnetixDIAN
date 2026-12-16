@@ -256,14 +256,14 @@ jobs:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: us-east-1
-      
+
       - name: Deploy Frontend to Amplify Staging
         run: |
           aws amplify start-job \
             --app-id ${{ secrets.AMPLIFY_STAGING_APP_ID }} \
             --branch-name staging \
             --job-type RELEASE
-      
+
       - name: Deploy Backend to EB Staging
         run: |
           docker build -t $ECR_REPO:staging ./backend
@@ -285,14 +285,14 @@ jobs:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: us-east-1
-      
+
       - name: Deploy Frontend to Amplify Production
         run: |
           aws amplify start-job \
             --app-id ${{ secrets.AMPLIFY_PROD_APP_ID }} \
             --branch-name main \
             --job-type RELEASE
-      
+
       - name: Deploy Backend to EB Production
         run: |
           docker build -t $ECR_REPO:prod ./backend
