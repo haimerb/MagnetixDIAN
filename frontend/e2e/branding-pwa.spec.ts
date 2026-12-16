@@ -10,35 +10,35 @@ test.describe('Identidad visual y PWA', () => {
         return route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({ 
-            empresaId: 1, 
-            publicSlug: 'magnetixdian', 
-            displayName: 'MagnetixDIAN', 
-            logoUrl: null, 
-            primaryColor: '#1565c0', 
-            accentColor: '#ef6c00', 
-            fontFamily: 'Inter', 
-            invoiceFooter: null, 
-            whatsappNumber: null, 
-            whatsappTemplate: null, 
-            pwaThemeColor: '#1565c0', 
+          body: JSON.stringify({
+            empresaId: 1,
+            publicSlug: 'magnetixdian',
+            displayName: 'MagnetixDIAN',
+            logoUrl: null,
+            primaryColor: '#1565c0',
+            accentColor: '#ef6c00',
+            fontFamily: 'Inter',
+            invoiceFooter: null,
+            whatsappNumber: null,
+            whatsappTemplate: null,
+            pwaThemeColor: '#1565c0',
             pwaBackgroundColor: '#ffffff',
-            ...solicitud 
+            ...solicitud
           }),
         })
       }
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ 
-        empresaId: 1, 
-        publicSlug: 'magnetixdian', 
-        displayName: 'MagnetixDIAN', 
-        logoUrl: null, 
-        primaryColor: '#1565c0', 
-        accentColor: '#ef6c00', 
-        fontFamily: 'Inter', 
-        invoiceFooter: null, 
-        whatsappNumber: null, 
-        whatsappTemplate: null, 
-        pwaThemeColor: '#1565c0', 
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        empresaId: 1,
+        publicSlug: 'magnetixdian',
+        displayName: 'MagnetixDIAN',
+        logoUrl: null,
+        primaryColor: '#1565c0',
+        accentColor: '#ef6c00',
+        fontFamily: 'Inter',
+        invoiceFooter: null,
+        whatsappNumber: null,
+        whatsappTemplate: null,
+        pwaThemeColor: '#1565c0',
         pwaBackgroundColor: '#ffffff'
       }) })
     })
