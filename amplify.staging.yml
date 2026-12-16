@@ -19,13 +19,3 @@ applications:
         paths:
           - node_modules/**/*
           - ~/.pnpm-store/**/*
-    backend:
-      phases:
-        build:
-          commands:
-            - echo "Backend deployed separately (Elastic Beanstalk Staging)"
-      artifacts:
-        baseDirectory: .
-        files:
-          - '**/*'
-    appRoot: .
