@@ -41,3 +41,7 @@ opencode.json
 AGENTS.md
 *.opencode
 *backend/.metadata
+# Secretos y artefactos locales AWS
+magnetixdian-key.pem
+magnetixdian-backend.zip
+*.pem
