@@ -51,10 +51,15 @@ public class JwtService {
         Date ahora = new Date();
         Date expiracion = new Date(ahora.getTime() + expMs);
         String kid = properties.primaryKeyId();
+        Map<String, Object> claims = new java.util.HashMap<>();
+        claims.put("roles", roles);
+        if (empresaActualId != null) {
+            claims.put("empresaActualId", empresaActualId);
+        }
         return Jwts.builder()
                 .id(jti)
                 .subject(username)
-                .claims(Map.of("roles", roles, "empresaActualId", empresaActualId))
+                .claims(claims)
                 .issuedAt(ahora)
                 .expiration(expiracion)
                 .header().add("kid", kid).and()
