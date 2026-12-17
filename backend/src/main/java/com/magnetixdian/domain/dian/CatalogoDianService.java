@@ -24,8 +24,7 @@ public class CatalogoDianService {
             Map.entry("02", "Nota débito"),
             Map.entry("03", "Nota crédito"),
             Map.entry("04", "Documento soporte en adquisiciones efectuadas a no obligados a facturar"),
-            Map.entry("05", "Documento soporte en adquisiciones efectuadas a sujetos no residentes"),
-            Map.entry("05", "Documento soporte en operaciones con sujetos no residentes"),
+            Map.entry("05", "Documento soporte en adquisiciones efectuadas a sujetos no residentes / operaciones con sujetos no residentes"),
             Map.entry("06", "Recibo oficial"),
             Map.entry("07", "Tiquete de máquina registradora con sistema POS"),
             Map.entry("08", "Tiquete de máquina registradora sin sistema POS"),
@@ -174,7 +173,7 @@ public class CatalogoDianService {
             Map.entry("R-19-PN", "Gran Contribuyente"),
             Map.entry("R-20-PN", "Impuesto al Carbono"),
             Map.entry("R-21-PN", "Impuesto al Consumo - Bebidas Azucaradas"),
-            Map.entry("R-99-PN", "Otras Responsabilidades")
+            Map.entry("R-98-PN", "Otras Responsabilidades")
     );
 
     // ==================== CONCEPTOS FORMATO 1001 ====================
@@ -234,8 +233,7 @@ public class CatalogoDianService {
             Map.entry("2128", "Pagos o abonos por servicios de radiología"),
             Map.entry("2129", "Pagos o abonos por servicios de fisioterapia"),
             Map.entry("2130", "Pagos o abonos por servicios de psicología"),
-            Map.entry("2131", "Pagos o abonos por servicios de nutrición"),
-            Map.entry("2131", "Pagos o abonos por servicios veterinarios"),
+            Map.entry("2131", "Pagos o abonos por servicios de nutrición / veterinarios"),
             Map.entry("2132", "Pagos o abonos por servicios agrícolas"),
             Map.entry("2133", "Pagos o abonos por servicios pecuarios"),
             Map.entry("2134", "Pagos o abonos por servicios forestales"),

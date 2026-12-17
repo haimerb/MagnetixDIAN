@@ -26,13 +26,14 @@ ON CONFLICT (usuario_id, empresa_id) DO NOTHING;
 -- Tabla de configuración por empresa (settings por tenant)
 CREATE TABLE IF NOT EXISTS empresa_config (
     id BIGSERIAL PRIMARY KEY,
-    empresa_id BIGINT NOT NULL UNIQUE REFERENCES empresa(id) ON DELETE CASCADE,
+    empresa_id BIGINT NOT NULL REFERENCES empresa(id) ON DELETE CASCADE,
     clave VARCHAR(100) NOT NULL,
     valor TEXT,
     tipo VARCHAR(20) NOT NULL DEFAULT 'STRING', -- STRING, NUMBER, BOOLEAN, JSON
     descripcion VARCHAR(300),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (empresa_id, clave)
 );
 
 CREATE INDEX IF NOT EXISTS idx_empresa_config_empresa ON empresa_config(empresa_id);
