@@ -18,7 +18,9 @@ function perfilSesion(p: PerfilUsuario): Sesion {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [sesion, setSesion] = useState<Sesion | null>(null)
+  // Inicializar sincrónicamente desde el token (localStorage) para que un reload
+  // en /app/* no rebote a /login durante el primer render mientras llega /auth/me.
+  const [sesion, setSesion] = useState<Sesion | null>(() => session() as Sesion | null)
   const inicializadoRef = useRef(false)
 
   const obtenerPerfil = useCallback(async (): Promise<Sesion | null> => {
