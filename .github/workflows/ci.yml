@@ -57,7 +57,6 @@ jobs:
     name: e2e
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    continue-on-error: true
     env:
       VITE_API_BASE_URL: http://localhost:4173/api
     steps:
@@ -146,7 +145,7 @@ jobs:
   required-checks:
     name: required-checks
     if: always()
-    needs: [backend, frontend, seguridad]
+    needs: [backend, frontend, seguridad, e2e]
     runs-on: ubuntu-latest
     steps:
       - name: Verificar checks requeridos

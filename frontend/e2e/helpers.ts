@@ -157,9 +157,10 @@ export async function mockApi(page: Page) {
     const ruta = url.pathname.replace(/^\/api/, '')
     const metodo = route.request().method()
 
-    // Solo manejar rutas globales comunes; el resto continuar para mocks específicos de test
+    // Solo manejar rutas globales comunes; el resto pasa al siguiente handler
+    // (los mocks específicos de cada test se registran ANTES que este global)
     if (!esRutaGlobal(ruta)) {
-      return route.continue()
+      return route.fallback()
     }
 
     if (ruta === '/auth/login' && metodo === 'POST') {
@@ -247,7 +248,7 @@ export async function mockApi(page: Page) {
     if (ruta.startsWith('/mediomagnetico/empresa/') && metodo === 'GET') return responder(route, [])
 
     // Para cualquier otra ruta global no manejada explícitamente
-    await route.continue()
+    await route.fallback()
   })
 }
 
