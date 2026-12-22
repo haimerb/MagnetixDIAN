@@ -368,4 +368,45 @@ test.describe('Contabilidad', () => {
     await expect(page.getByRole('heading', { name: 'Impuestos', exact: true })).toBeVisible()
     await expect(page.getByRole('table', { name: 'Tarifas de impuestos' })).toContainText('IVA')
   })
+
+  test('crea y cierra un periodo contable', async ({ page }) => {
+    let cerrado = false
+    await page.route('**/api/empresas/1/contabilidad/periodos', (route) => {
+      if (route.request().method() === 'GET') {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify([
+            { id: 5, anio: 2026, mes: 11, fechaDesde: '2026-11-01', fechaHasta: '2026-11-30', estado: cerrado ? 'CERRADO' : 'ABIERTO' },
+          ]),
+        })
+      }
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ id: 6, anio: 2026, mes: 12, fechaDesde: '2026-12-01', fechaHasta: '2026-12-31', estado: 'ABIERTO' }),
+      })
+    })
+    await page.route('**/api/empresas/1/contabilidad/periodos/5/cerrar', (route) => {
+      cerrado = true
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ id: 88, numero: 'CIERRE-2026-11', fecha: '2026-11-30', tipoEvento: 'CIERRE', descripcion: 'Asiento de cierre', totalDebito: 0, totalCredito: 0, lineas: [] }),
+      })
+    })
+    await mockApi(page)
+    await loginAdmin(page)
+
+    await page.goto('/app/contabilidad?tab=periodos')
+
+    await expect(page.getByRole('heading', { name: 'Periodos contables' })).toBeVisible()
+    await expect(page.getByRole('cell', { name: '2026/11' })).toBeVisible()
+    await expect(page.getByText('ABIERTO').first()).toBeVisible()
+
+    await page.getByRole('button', { name: 'Cerrar periodo seleccionado' }).click()
+
+    await expect(page.getByText(/Periodo cerrado con el asiento CIERRE-2026-11/)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Reabrir periodo seleccionado' })).toBeEnabled()
+  })
 })
