@@ -6,7 +6,10 @@ import com.magnetixdian.infrastructure.persistence.AsientoContableJpa;
 import com.magnetixdian.infrastructure.persistence.AsientoContableLineaJpa;
 import com.magnetixdian.infrastructure.persistence.AsientoContableRepository;
 import com.magnetixdian.infrastructure.persistence.CuentaContableJpa;
+import com.magnetixdian.interfaces.dto.CuentaComparativaDto;
+import com.magnetixdian.interfaces.dto.EstadoFinancieroComparativoDto;
 import com.magnetixdian.interfaces.dto.EstadoFinancieroNiifDto;
+import com.magnetixdian.interfaces.dto.GrupoEstadoComparativoDto;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -24,7 +27,8 @@ import static org.mockito.Mockito.when;
 /**
  * Verificación del criterio "Estados financieros cuadran y comparan periodos" (Epic B):
  * la ecuación contable NIIF (activo = pasivo + patrimonio + resultado del ejercicio)
- * se cumple con datos controlados y los asientos no contabilizados se excluyen.
+ * se cumple con datos controlados, los asientos no contabilizados se excluyen y
+ * el balance comparativo muestra dos periodos con sus totales.
  */
 class ServicioReportesContablesNiifTest {
 
@@ -129,6 +133,43 @@ class ServicioReportesContablesNiifTest {
         assertEquals(new BigDecimal("500000.00"), balance.totalActivo());
         assertEquals(new BigDecimal("100000.00"), balance.totalPatrimonio());
         assertFalse(balance.ecuacionCuadra());
+    }
+
+    @Test
+    void balanceGeneralComparativoMuestraDosPeriodos() {
+        // Periodo comparativo (ene-mar 2026): solo aporte de capital
+        AsientoContableJpa aporte = asiento("AS-1", LocalDate.of(2026, 2, 15), "CONTABILIZADO",
+                planCuentas().get("1105"), "400000.00", "0.00");
+        aporte.getLineas().add(linea(planCuentas().get("3105"), "0.00", "400000.00"));
+
+        // Periodo actual (abr 2026): adicionalmente una venta al crédito
+        AsientoContableJpa venta = asiento("AS-2", LocalDate.of(2026, 4, 10), "CONTABILIZADO",
+                planCuentas().get("1105"), "200000.00", "0.00");
+        venta.getLineas().add(linea(planCuentas().get("4135"), "0.00", "200000.00"));
+
+        when(asientoRepository.findByEmpresaIdOrderByFechaDescIdDesc(EMPRESA))
+                .thenReturn(List.of(venta, aporte));
+        when(servicioPlanCuentas.asegurar(EMPRESA)).thenReturn(planCuentas());
+
+        EstadoFinancieroComparativoDto comparativo = servicio().balanceGeneralComparativo(
+                EMPRESA,
+                LocalDate.of(2026, 4, 1), LocalDate.of(2026, 4, 30),
+                LocalDate.of(2026, 1, 1), LocalDate.of(2026, 3, 31));
+
+        // Activo al 30-abr: 600.000 (400.000 capital + 200.000 venta)
+        assertEquals(0, new BigDecimal("600000.00").compareTo(comparativo.totalActual()));
+        // Activo al 31-mar: 400.000
+        assertEquals(0, new BigDecimal("400000.00").compareTo(comparativo.totalComparativo()));
+
+        GrupoEstadoComparativoDto activos = comparativo.grupos().stream()
+                .filter(g -> "Activos".equals(g.nombre())).findFirst().orElseThrow();
+        assertEquals(0, new BigDecimal("600000.00").compareTo(activos.totalActual()));
+        assertEquals(0, new BigDecimal("400000.00").compareTo(activos.totalComparativo()));
+
+        CuentaComparativaDto clientes = activos.cuentas().stream()
+                .filter(c -> "1105".equals(c.codigo())).findFirst().orElseThrow();
+        assertEquals(0, new BigDecimal("600000.00").compareTo(clientes.saldoActual()));
+        assertEquals(0, new BigDecimal("400000.00").compareTo(clientes.saldoComparativo()));
     }
 
     private AsientoContableLineaJpa linea(CuentaContableJpa cuenta, String debito, String credito) {
