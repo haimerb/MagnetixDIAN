@@ -122,8 +122,10 @@ public class AdminController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(required = false) String accion,
-            @RequestParam(required = false) String usuario) {
-        return ResponseEntity.ok(auditoria.listar(page, size, accion, usuario));
+            @RequestParam(required = false) String usuario,
+            @RequestParam(required = false) String entidad,
+            @RequestParam(required = false) String entidadId) {
+        return ResponseEntity.ok(auditoria.listar(page, size, accion, usuario, entidad, entidadId));
     }
 
     // ---------------------------------------------------------------- Transmisión

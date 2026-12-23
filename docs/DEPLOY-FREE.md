@@ -146,3 +146,55 @@ sleep del plan free; **no es un SLA**.
 - La exógena se valida con **XSD local**; no se ofrece prevalidación oficial de la DIAN.
 - La generación automática / aceptación tácita y los reintentos son mitigaciones, no garantía.
 - Ningún secreto, token de DIAN ni certificado se guarda en el repositorio ni en variables del worker.
+
+## 8. Backups
+
+### Staging — RDS `magnetixdian-staging-db`
+
+- Snapshots automáticos diarios. En el free tier el almacenamiento de backups es gratuito
+  hasta el 100% del storage aprovisionado (20 GB).
+- Retención actual: **1 día** (`BackupRetentionPeriod=1`). Recomendar subirla a 7 días sin
+  costo adicional (cambio en línea, sin reboot):
+
+  ```bash
+  aws rds modify-db-instance --db-instance-identifier magnetixdian-staging-db \
+    --backup-retention-period 7 --apply-immediately
+  ```
+
+- Restaurar: consola de AWS o `aws rds restore-db-instance-from-db-snapshot`.
+
+### Producción — Supabase (plan free)
+
+- El plan free **no incluye** backups automáticos diarios ni PITR (add-on de pago); la
+  restricción del proyecto es costo $0/mes.
+- Recomendación oficial de Supabase para el plan free: exports lógicos periódicos con
+  almacenamiento off-site. Hacer un dump **semanal y antes de cada migración**:
+
+  ```bash
+  supabase db dump \
+    --db-url "postgresql://postgres.bzkiibkvvmkghgeohugq:<PASSWORD>@aws-0-us-east-2.pooler.supabase.com:5432/postgres" \
+    -f "backup-$(date +%Y%m%d).sql"
+  ```
+
+  La cadena de conexión está en Dashboard → Settings → Database (usar la del *session
+  pooler*; la conexión directa es solo IPv6 y no funciona desde Render/CI).
+- Guardar el dump off-site: artefactos de GitHub Actions (gratis, 90 días) o almacenamiento
+  local cifrado. El dump cubre la base de datos; la app no usa Supabase Storage.
+- Restaurar: `supabase db restore` o `psql "<db-url>" < backup.sql`.
+
+## 9. Monitoreo
+
+| Capa | Mecanismo | Frecuencia |
+| --- | --- | --- |
+| Disponibilidad | Cron keep-alive del worker (`wrangler*.toml`) | cada 5 min |
+| Disponibilidad | `.github/workflows/keep-alive.yml` → `/actuator/health` | cada 10 min |
+| Backend | Elastic Beanstalk EnhancedHealth + ManagedUpdates | continuo |
+| Infraestructura | CloudWatch métricas default (gratis) | continuo |
+| Base de datos | Supabase Dashboard (reportes/logs); consola RDS | a demanda |
+| Errores | Sentry vía `SENTRY_DSN` / `VITE_SENTRY_DSN` (opcional: configurar si se desea) | en vivo |
+| CI/CD | gitleaks + build + E2E por PR; `deploy.yml` con health-check | por push |
+| Costo | Alarma de presupuesto $1 (**pendiente**: requiere el email del titular) | diaria |
+
+- El keep-alive mitiga el sleep de los planes free pero **no es un SLA**.
+- Las acciones sensibles quedan en `evento_auditoria`; el panel **Admin → Auditoría** las
+  lista y permite filtrar por acción, usuario, entidad y documento (entidad + id).
