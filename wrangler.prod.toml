@@ -2,8 +2,8 @@ name = "magnetixdian-prod"
 main = "worker.js"
 compatibility_date = "2026-01-01"
 
-# PROD en AWS: sirve el build del frontend y hace proxy de /api/* al backend
-# desplegado en Elastic Beanstalk (single instance, HTTP; Cloudflare aporta HTTPS).
+# PROD: sirve el build del frontend y hace proxy de /api/* al backend en Render
+# (free tier; HTTPS nativo; el worker aporta el dominio y el keep-alive evita el sleep).
 assets = { directory = "frontend/dist", binding = "ASSETS", not_found_handling = "single-page-application", run_worker_first = ["/api/*", "/manifest.webmanifest", "/sw.js", "/sw-*.js", "/icon.svg"] }
 
 [build]
@@ -11,9 +11,9 @@ command = "npx -y pnpm@12.14.0 install --frozen-lockfile && npx -y pnpm@12.14.0 
 cwd = "frontend"
 
 [vars]
-# Backend PROD en Elastic Beanstalk (HTTP; Cloudflare termina TLS).
-BACKEND_ORIGIN = "http://magnetixdian-staging-api.us-east-1.elasticbeanstalk.com"
-SW_VERSION = "prod-1"
+# Backend en Render free tier (mismo que DEV/STAGING; comparten Supabase prod). Keep-alive: cron */5 + Actions.
+BACKEND_ORIGIN = "https://magnetixdian-backend.onrender.com"
+SW_VERSION = "prod-2"
 
 [triggers]
 crons = ["*/5 * * * *"]
