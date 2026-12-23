@@ -50,22 +50,21 @@ public class AuditoriaService {
     }
 
     @Transactional(readOnly = true)
-    public PaginaDto<EventoAuditoriaDto> listar(int pagina, int tamano, String accion, String usuario) {
+    public PaginaDto<EventoAuditoriaDto> listar(int pagina, int tamano, String accion, String usuario,
+                                                String entidad, String entidadId) {
         Pageable pageable = PageRequest.of(Math.max(pagina, 0), Math.min(Math.max(tamano, 1), 100),
                 Sort.by(Sort.Direction.DESC, "createdAt"));
-        boolean conAccion = accion != null && !accion.isBlank();
-        boolean conUsuario = usuario != null && !usuario.isBlank();
-        Page<EventoAuditoriaJpa> page;
-        if (conAccion && conUsuario) {
-            page = repository.findByAccionContainingIgnoreCaseAndUsuarioContainingIgnoreCase(accion, usuario, pageable);
-        } else if (conAccion) {
-            page = repository.findByAccionContainingIgnoreCase(accion, pageable);
-        } else if (conUsuario) {
-            page = repository.findByUsuarioContainingIgnoreCase(usuario, pageable);
-        } else {
-            page = repository.findAll(pageable);
-        }
+        Page<EventoAuditoriaJpa> page = repository.buscar(normalizar(accion), normalizar(usuario),
+                normalizar(entidad), normalizar(entidadId), pageable);
         return PaginaDto.desde(page.map(this::toDto));
+    }
+
+    private static String normalizar(String valor) {
+        if (valor == null) {
+            return null;
+        }
+        String limpio = valor.trim();
+        return limpio.isEmpty() ? null : limpio;
     }
 
     private EventoAuditoriaDto toDto(EventoAuditoriaJpa e) {

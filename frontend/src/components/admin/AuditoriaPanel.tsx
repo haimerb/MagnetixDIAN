@@ -26,7 +26,9 @@ export default function AuditoriaPanel() {
   const [tamano, setTamano] = useState(FILAS[0])
   const [accion, setAccion] = useState('')
   const [usuario, setUsuario] = useState('')
-  const [filtros, setFiltros] = useState({ accion: '', usuario: '' })
+  const [entidad, setEntidad] = useState('')
+  const [entidadId, setEntidadId] = useState('')
+  const [filtros, setFiltros] = useState({ accion: '', usuario: '', entidad: '', entidadId: '' })
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -40,6 +42,8 @@ export default function AuditoriaPanel() {
           size: tamano,
           accion: filtros.accion || undefined,
           usuario: filtros.usuario || undefined,
+          entidad: filtros.entidad || undefined,
+          entidadId: filtros.entidadId || undefined,
         },
       })
       .then((r) => {
@@ -56,19 +60,38 @@ export default function AuditoriaPanel() {
 
   const buscar = () => {
     setPagina(0)
-    setFiltros({ accion: accion.trim(), usuario: usuario.trim() })
+    setFiltros({
+      accion: accion.trim(),
+      usuario: usuario.trim(),
+      entidad: entidad.trim(),
+      entidadId: entidadId.trim(),
+    })
   }
 
   return (
     <SectionCard title="Auditoría" padded={!cargando && eventos.length === 0}>
-      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ p: 2, alignItems: { sm: 'center' } }}>
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ p: 2, alignItems: { sm: 'center' }, flexWrap: 'wrap' }}>
         <TextField label="Acción" size="small" value={accion} onChange={(e) => setAccion(e.target.value)} />
         <TextField label="Usuario" size="small" value={usuario} onChange={(e) => setUsuario(e.target.value)} />
+        <TextField
+          label="Entidad"
+          size="small"
+          value={entidad}
+          onChange={(e) => setEntidad(e.target.value)}
+          helperText="ej. factura, usuario"
+        />
+        <TextField
+          label="Documento"
+          size="small"
+          value={entidadId}
+          onChange={(e) => setEntidadId(e.target.value)}
+          helperText="id del documento"
+        />
         <Button variant="outlined" onClick={buscar}>Filtrar</Button>
       </Stack>
       {error && <Alert severity="error" sx={{ m: 2 }} onClose={() => setError(null)}>{error}</Alert>}
       {cargando ? (
-        <TableSkeleton filas={8} columnas={5} label="Cargando auditoría…" />
+        <TableSkeleton filas={8} columnas={6} label="Cargando auditoría…" />
       ) : eventos.length === 0 && !error ? (
         <Box sx={{ p: 2 }}>
           <EmptyState
