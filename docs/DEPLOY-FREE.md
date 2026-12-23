@@ -149,21 +149,10 @@ sleep del plan free; **no es un SLA**.
 
 ## 8. Backups
 
-### Staging — RDS `magnetixdian-staging-db`
+Única base de datos: **Supabase prod** (los 3 entornos la comparten; no hay RDS — se eliminó
+el 2026-12-23 por huérfana y facturable tras caducar el free tier de AWS).
 
-- Snapshots automáticos diarios. En el free tier el almacenamiento de backups es gratuito
-  hasta el 100% del storage aprovisionado (20 GB).
-- Retención actual: **1 día** (`BackupRetentionPeriod=1`). Recomendar subirla a 7 días sin
-  costo adicional (cambio en línea, sin reboot):
-
-  ```bash
-  aws rds modify-db-instance --db-instance-identifier magnetixdian-staging-db \
-    --backup-retention-period 7 --apply-immediately
-  ```
-
-- Restaurar: consola de AWS o `aws rds restore-db-instance-from-db-snapshot`.
-
-### Producción — Supabase (plan free)
+### Supabase (plan free)
 
 - El plan free **no incluye** backups automáticos diarios ni PITR (add-on de pago); la
   restricción del proyecto es costo $0/mes.
@@ -186,15 +175,16 @@ sleep del plan free; **no es un SLA**.
 
 | Capa | Mecanismo | Frecuencia |
 | --- | --- | --- |
-| Disponibilidad | Cron keep-alive del worker (`wrangler*.toml`) | cada 5 min |
-| Disponibilidad | `.github/workflows/keep-alive.yml` → `/actuator/health` | cada 10 min |
-| Backend | Elastic Beanstalk EnhancedHealth + ManagedUpdates | continuo |
-| Infraestructura | CloudWatch métricas default (gratis) | continuo |
-| Base de datos | Supabase Dashboard (reportes/logs); consola RDS | a demanda |
+| Disponibilidad | Cron keep-alive de los 3 workers (`wrangler*.toml`) | cada 5 min |
+| Disponibilidad | `.github/workflows/keep-alive.yml` → `/actuator/health` de Render | cada 10 min |
+| Base de datos | Supabase Dashboard (reportes/logs) | a demanda |
 | Errores | Sentry vía `SENTRY_DSN` / `VITE_SENTRY_DSN` (opcional: configurar si se desea) | en vivo |
 | CI/CD | gitleaks + build + E2E por PR; `deploy.yml` con health-check | por push |
-| Costo | Alarma de presupuesto $1 (**pendiente**: requiere el email del titular) | diaria |
+| Costo | Alarma de presupuesto $1 (creada 2026-12-23; falta confirmar las identidades SES) | diaria |
 
-- El keep-alive mitiga el sleep de los planes free pero **no es un SLA**.
+- El keep-alive mitiga el sleep de los planes free pero **no es un SLA**; un cold start de
+  Render tarda 30-60 s.
+- No hay recursos AWS de compute: nada que monitorear en CloudWatch/EB (eliminados el
+  2026-12-23 cuando el free tier de AWS caducó).
 - Las acciones sensibles quedan en `evento_auditoria`; el panel **Admin → Auditoría** las
   lista y permite filtrar por acción, usuario, entidad y documento (entidad + id).
